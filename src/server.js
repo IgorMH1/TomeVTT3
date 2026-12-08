@@ -100,6 +100,7 @@ async function exportAll() {
 
 /* ---------- HTTP ---------- */
 const app = express(), h = (fn) => (req, res, next) => fn(req, res).catch(next);
+app.set("trust proxy", 1); // o Render fica na frente do app: o IP real vem no cabeçalho do proxy
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 app.disable("x-powered-by");
 app.use(helmet({ contentSecurityPolicy: { directives: {
@@ -125,6 +126,8 @@ app.get("/app", pageGuard("mestre", "admin"), (_q, s) => { // o app usa scripts 
   s.sendFile(path.join(root, "views", "app.html"));
 });
 app.use(express.static(path.join(root, "public")));
+
+// Dados da campanha: sincronização em lote
 app.get("/api/health", (_q, s) => s.json({ ok: true }));
 app.get("/api/export", h(async (_q, s) => s.json(await exportAll())));
 app.put("/api/hub", h(async (q, s) => {
@@ -160,11 +163,13 @@ for (const [name, repo] of Object.entries(children)) {
   app.patch(`/api/${name}/:id`, h(async (q, s) => s.json(await repo.update(q.params.id, q.body))));
   app.delete(`/api/${name}/:id`, h(async (q, s) => { await repo.remove(q.params.id); s.sendStatus(204); }));
 }
+
 app.use((err, _q, s, _n) => {
   console.error(err);
   const status = err.code === "P2025" ? 404 : err.code === "P2002" ? 409 : err.status ?? 500;
   s.status(status).json({ error: { 404: "Não encontrado.", 409: "Registro duplicado.", 400: "Requisição inválida." }[status] ?? "Erro interno. Tente novamente." }); // nunca expõe detalhes internos
 });
+
+const PORT = process.env.PORT || 3000;
 const HOST = process.env.HOST || (process.env.RENDER ? "0.0.0.0" : "127.0.0.1");
 app.listen(PORT, HOST, () => console.log(`Crônica em http://${HOST}:${PORT}`));
-app.set("trust proxy", 1);
