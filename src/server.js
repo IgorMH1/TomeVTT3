@@ -165,6 +165,5 @@ app.use((err, _q, s, _n) => {
   const status = err.code === "P2025" ? 404 : err.code === "P2002" ? 409 : err.status ?? 500;
   s.status(status).json({ error: { 404: "Não encontrado.", 409: "Registro duplicado.", 400: "Requisição inválida." }[status] ?? "Erro interno. Tente novamente." }); // nunca expõe detalhes internos
 });
-await db.user.deleteMany({ where: { passwordHash: "" } }); // remove contas antigas do login Google (sem senha)
 const PORT = process.env.PORT || 3000;
 app.listen(PORT, "127.0.0.1", () => console.log(`Crônica em http://localhost:${PORT}`));
