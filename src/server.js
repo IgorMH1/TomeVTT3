@@ -165,5 +165,6 @@ app.use((err, _q, s, _n) => {
   const status = err.code === "P2025" ? 404 : err.code === "P2002" ? 409 : err.status ?? 500;
   s.status(status).json({ error: { 404: "Não encontrado.", 409: "Registro duplicado.", 400: "Requisição inválida." }[status] ?? "Erro interno. Tente novamente." }); // nunca expõe detalhes internos
 });
-const PORT = process.env.PORT || 3000;
-app.listen(PORT, "127.0.0.1", () => console.log(`Crônica em http://localhost:${PORT}`));
+const HOST = process.env.HOST || (process.env.RENDER ? "0.0.0.0" : "127.0.0.1");
+app.listen(PORT, HOST, () => console.log(`Crônica em http://${HOST}:${PORT}`));
+app.set("trust proxy", 1);
