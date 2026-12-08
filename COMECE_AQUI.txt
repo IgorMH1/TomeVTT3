@@ -1,0 +1,4 @@
+1. Extraia esta pasta em algum lugar (ex.: Documentos\RPG\rpg-db).
+2. Copie .env.example para .env e preencha JWT_SECRET (veja o README).
+3. No terminal dentro da pasta: npm install   ->   npm run setup   ->   npm start
+4. Abra http://localhost:3000

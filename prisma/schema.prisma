@@ -1,0 +1,127 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Campaign {
+  id          String   @id // "coroa" ou id curto gerado pelo app
+  name        String
+  system      String
+  description String   @default("")
+  cover       String?  // data URL da capa (640px)
+  hue         Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  sessions    Session[]
+  scenes      Scene[]
+  entities    Entity[]
+  notes       Note[]
+  state       CampaignState[]
+}
+
+model Session {
+  id          String   @id @default(cuid())
+  campaignId  String
+  number      Int
+  title       String
+  status      String   @default("Planejada") // Planejada | Em andamento | Concluída
+  date        String   @default("")
+  masterNotes String   @default("")
+  summary     String   @default("")
+  campaign    Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+
+  @@unique([campaignId, number])
+}
+
+model Scene {
+  id         String   @id @default(cuid())
+  campaignId String
+  key        String   // id usado pelo app (ex.: "taverna")
+  name       String
+  ambience   String   @default("tavern")
+  position   Int      @default(0)
+  mapUrl     String?  // data URL da imagem do mapa
+  grid       String   @default("{\"cols\":24,\"rows\":16}")
+  fog        String?  // células rereveladas (JSON)
+  initiative String?  // estado do combate (JSON)
+  campaign   Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  tokens     Token[]
+
+  @@unique([campaignId, key])
+}
+
+model Entity {
+  id         String   @id @default(cuid())
+  campaignId String
+  key        String
+  kind       String   // pc | npc | monster | item | location
+  name       String
+  info       String   @default("")
+  secret     String?
+  maxHp      Int?
+  campaign   Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+
+  @@unique([campaignId, key])
+}
+
+model Token {
+  id        String  @id @default(cuid())
+  sceneId   String
+  key       String
+  entityKey String?
+  name      String
+  x         Float
+  y         Float
+  color     String
+  isPc      Boolean @default(false)
+  hidden    Boolean @default(false)
+  hp        Int?
+  maxHp     Int?
+  scene     Scene   @relation(fields: [sceneId], references: [id], onDelete: Cascade)
+
+  @@unique([sceneId, key])
+}
+
+model Note {
+  id         String   @id @default(cuid())
+  campaignId String
+  kind       String   // gm | shared
+  title      String
+  content    String   // segmentos do editor (JSON, sem perdas)
+  markdown   String   @default("") // texto com menções como [[idDaEntidade]]
+  tags       String   @default("") // ids das entidades citadas, separados por vírgula
+  updatedAt  DateTime @updatedAt
+  campaign   Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+
+  @@unique([campaignId, kind])
+}
+
+// Dados do app sem tabela própria: linha do tempo, missões, ficha do grupo, inventário, calendário...
+model CampaignState {
+  campaignId String
+  key        String
+  data       String
+  campaign   Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+
+  @@id([campaignId, key])
+}
+
+model User {
+  id             String    @id @default(cuid())
+  name           String
+  email          String    @unique              // sempre em minúsculas
+  passwordHash   String    @default("")         // bcrypt; a senha nunca é guardada
+  role           String?                        // jogador | mestre | admin
+  tokenVersion   Int       @default(0)          // sobe ao trocar/redefinir a senha e derruba logins antigos
+  failedLogins   Int       @default(0)          // tentativas erradas seguidas
+  lockedUntil    DateTime?                      // bloqueio temporário contra força bruta
+  resetTokenHash String?   @unique              // SHA-256 do token de redefinição (o token real nunca é guardado)
+  resetExpires   DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  lastLoginAt    DateTime?
+}

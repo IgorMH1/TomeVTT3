@@ -1,0 +1,1263 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Campanha e Mesa Virtual</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#1E1E24;--panel:#26262f;--field:#2f303a;--line:#3c3d4a;--text:#f2eff8;--muted:#b8b5c8;--gold:#c9b8ff;--amber:#e4bd79;--font:"Inter",system-ui,sans-serif;--top:calc(12px + env(safe-area-inset-top,0px));--bottom:calc(12px + env(safe-area-inset-bottom,0px))}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0;overflow:hidden;background:var(--bg);color:var(--text);font:15px/1.4 var(--font);font-variant-numeric:tabular-nums}
+#stage{position:fixed;inset:0;touch-action:none;cursor:grab}
+#map{display:block;width:100%;height:100%}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.float{position:fixed;width:min(300px,calc(100vw - 24px));max-height:58vh;display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:12px;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:0 10px 30px rgb(0 0 0/.28)}
+.float:focus-within{z-index:5}
+.tr{top:var(--top);right:12px}.br{bottom:var(--bottom);right:12px}.bl{bottom:var(--bottom);left:12px}
+.panel-head{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;padding:11px 14px;background:none;border:0;font-weight:700;text-align:left}
+.panel-head small{font-weight:400;color:var(--muted)}
+.panel-body{padding:0 14px 14px;overflow-y:auto}
+.panel-body[hidden]{display:none}
+.bar{position:fixed;top:var(--top);left:12px;right:min(324px,calc(100vw - 24px));display:flex;flex-wrap:wrap;gap:8px;align-items:center;width:auto;max-width:max-content;padding:8px;background:var(--panel);border:1px solid var(--line);border-radius:12px;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+.seg{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button,.btn{padding:7px 12px;background:var(--field);border:0}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button[aria-pressed=true]{background:var(--gold);color:#261c42;font-weight:700}
+.btn{border:1px solid var(--line);border-radius:8px}
+.btn.primary{background:var(--gold);color:#261c42;font-weight:700;width:100%;margin-top:10px;padding:10px}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+output{color:var(--muted);min-width:3.2em}
+ol,ul{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.init li{display:grid;grid-template-columns:34px 1fr auto;gap:8px;align-items:center;padding:7px 9px;border-radius:8px}
+.init li.on{background:rgb(201 184 255/.16);outline:1px solid var(--gold)}
+.init .v{font-weight:700;text-align:center}
+.init li.empty{display:block;color:var(--muted)}
+.init li button{background:none;border:0;color:var(--muted)}
+.row{display:grid;grid-template-columns:1fr 64px auto;gap:6px;margin-top:10px}
+.row input{min-width:0;padding:8px;background:var(--field);border:1px solid var(--line);border-radius:6px}
+.row button{padding:8px 10px;background:var(--field);border:1px solid var(--line);border-radius:6px}
+.dice{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.dice button{padding:7px 10px;background:var(--field);border:1px solid var(--line);border-radius:8px;font-weight:700}
+.dice button:hover{border-color:var(--gold)}
+.mod{display:flex;align-items:center;gap:8px;margin-bottom:10px;color:var(--muted)}
+.mod input{width:64px;padding:6px;background:var(--field);border:1px solid var(--line);border-radius:6px}
+.log{max-height:140px;overflow-y:auto}
+.log li{padding:4px 2px;border-bottom:1px solid var(--line)}
+.log .crit{color:var(--gold);font-weight:700}.log .fumble{color:#ff8b8b}
+fieldset{border:1px solid var(--line);border-radius:8px;margin:0 0 10px;padding:6px 10px}
+legend{padding:0 4px;color:var(--muted)}
+label{display:flex;gap:8px;align-items:center;padding:3px 0}
+.stack{display:grid;gap:4px}
+.die{position:fixed;left:50%;top:42%;width:96px;height:96px;margin:-48px;display:grid;place-items:center;font:700 40px var(--font);background:linear-gradient(145deg,#3d3d4c,#2b2b35);border:2px solid var(--gold);border-radius:18px;opacity:0;pointer-events:none}
+.die.roll{animation:tumble 1.4s ease-out forwards}
+@keyframes tumble{0%{opacity:1;transform:perspective(500px) rotateX(0) rotateY(0) scale(.5)}70%,88%{opacity:1;transform:perspective(500px) rotateX(720deg) rotateY(720deg) scale(1.1)}100%{opacity:0;transform:perspective(500px) rotateX(720deg) rotateY(720deg) scale(1.1)}}
+.bar{z-index:20}.float{z-index:10}.ml{top:calc(var(--top) + 64px);left:12px}
+body[data-mode=prep] #stage{visibility:hidden}
+body[data-mode=prep] .only-table,body[data-mode=prep] .float{display:none!important}
+body[data-mode=table] #prep{display:none}
+body[data-role=player] .gm-only{display:none!important}
+#prep{position:fixed;inset:0;z-index:3;overflow-y:auto;padding:calc(var(--top) + 64px) 16px 40px;background:var(--bg)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:16px;max-width:1280px;margin:0 auto;align-items:start}
+.card{padding:16px;background:rgb(255 255 255/.04);border:1px solid var(--line);border-radius:12px}
+.card h2{margin:0 0 6px;font-size:1.5rem}.card h3{margin:18px 0 8px;font-size:1rem;color:var(--muted)}
+.card p{margin:0 0 8px;max-width:62ch}
+.tl li{padding:0 0 8px 12px;border-left:2px solid var(--gold)}
+.tl strong{display:block;color:var(--muted);font-weight:400}
+.list li{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)}
+.muted,small{color:var(--muted)}
+.list button,.chip{padding:4px 10px;background:var(--field);border:1px solid var(--line);border-radius:8px}
+.list .name{padding:0;background:none;border:0;text-align:left;font-weight:700}
+.editor{min-height:240px;margin-top:8px;padding:12px;background:var(--field);border:1px solid var(--line);border-radius:8px;line-height:1.7;white-space:pre-wrap;outline:none}
+.editor:focus{border-color:var(--gold)}
+.mention{padding:1px 6px;border-radius:6px;background:rgb(201 184 255/.18);color:var(--gold);cursor:pointer}
+.mention.gone{color:var(--muted);text-decoration:line-through}
+.mentions{position:fixed;z-index:30;min-width:210px;background:#2b2b35;border:1px solid var(--line);border-radius:8px;box-shadow:0 10px 30px rgb(0 0 0/.35)}
+.mentions li{padding:7px 10px;cursor:pointer}.mentions li[aria-selected=true]{background:rgb(201 184 255/.22)}
+.ficha{min-height:3em;margin-top:10px;color:var(--muted)}.ficha strong{color:var(--text)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.chip[aria-pressed=true]{background:var(--gold);color:#261c42;font-weight:700}
+.search{width:100%;padding:8px;background:var(--field);border:1px solid var(--line);border-radius:6px}
+.toast{position:fixed;z-index:40;left:50%;bottom:var(--bottom);transform:translateX(-50%);max-width:min(92vw,460px);padding:10px 14px;background:#2b2b35;border:1px solid var(--gold);border-radius:10px;opacity:0;pointer-events:none;transition:opacity .2s}
+.toast.show{opacity:1}
+@media (max-width:700px){.bar{right:12px;max-width:none}.float{width:calc(50vw - 18px)}.tr{top:calc(var(--top) + 96px)}}
+textarea.search{min-height:70px;resize:vertical;font:inherit;color:inherit;margin-bottom:8px}.cond{margin:2px 4px 0 0;padding:0 6px!important;font-size:12px;border:1px solid var(--line)!important;border-radius:6px}
+/* Crônica UI kit (Figma) */
+.card{background:var(--panel)}.card h2{font-size:1.25rem}.card h3{color:var(--amber);font-size:.75rem;text-transform:uppercase}
+.panel-head{background:#2b2b35;border-radius:11px}.panel-head span::before{content:"◈";color:var(--amber);margin-right:8px}.panel-body{padding-top:10px}
+.seg{gap:3px;padding:3px}.seg button{border-radius:6px;border:0!important;background:transparent;font-weight:600}
+.seg button[aria-pressed=true],.chip[aria-pressed=true],#side button[aria-current=page]{background:#37304b;color:var(--gold)}
+.brand{color:var(--amber);font-weight:700}
+body[data-mode=prep] .bar{left:0;right:0;top:0;max-width:none;border-radius:0;padding:calc(12px + env(safe-area-inset-top,0px)) 24px 12px}
+#side{position:fixed;z-index:15;left:0;top:calc(var(--top) + 62px);bottom:0;width:224px;padding:20px 16px;background:#23232b;display:flex;flex-direction:column;gap:5px}
+#side button{padding:10px;text-align:left;border:0;border-radius:8px;background:none;color:var(--muted);font-weight:600}
+body[data-mode=table] #side,body[data-mode=table] .brand,body[data-mode=prep] .zoombar{display:none}
+#prep{padding-left:240px}
+body[data-page=overview] #prep .card:not([data-page=overview]),body[data-page=plan] #prep .card:not([data-page=plan]),body[data-page=sheets] #prep .card:not([data-page=sheets]){display:none}
+body[data-mode=table] #tools{position:fixed;z-index:12;left:12px;top:calc(var(--top) + 70px);flex-direction:column;background:var(--panel)}
+body[data-mode=table] .ml{left:110px}
+.zoombar{position:fixed;z-index:12;left:50%;bottom:var(--bottom);transform:translateX(-50%);display:flex;gap:10px;align-items:center;padding:8px;background:var(--panel);border:1px solid var(--line);border-radius:12px}
+meter{width:100%}.hp{width:70px;padding:6px;background:var(--field);border:1px solid var(--line);border-radius:6px;font-size:1.2rem;font-weight:700}
+@media (max-width:700px){#side{top:auto;width:100%;flex-direction:row;padding:6px 6px var(--bottom)}#prep{padding-left:16px;padding-bottom:90px}.zoombar{bottom:calc(var(--bottom) + 56px)}}
+dialog{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:12px;padding:18px;width:min(460px,92vw)}dialog::backdrop{background:rgb(0 0 0/.55)}
+dialog h3{margin:0 0 10px;color:var(--amber)}.fld{display:grid;gap:4px;margin-bottom:10px;color:var(--muted)}
+.fld input,.fld select,.fld textarea{padding:8px;background:var(--field);border:1px solid var(--line);border-radius:6px;color:var(--text);font:inherit}
+.fld textarea{min-height:80px;resize:vertical}
+.dlg-row{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}.dlg-row .btn.primary{width:auto;margin:0}
+h2 .btn,h3 .btn{padding:0 8px;margin-left:6px;text-transform:none}
+.list button[aria-label=Editar],.tl button[aria-label=Editar]{padding:2px 8px;margin-left:6px}
+#hp-list li{display:flex;justify-content:space-between;gap:6px;align-items:center}
+#hub{display:none;position:fixed;inset:0;z-index:50;overflow-y:auto;background:var(--bg);padding:0 16px 40px}
+body[data-view=hub] #hub{display:block}
+body[data-view=hub]>*:not(#hub):not(dialog):not(#toast){display:none!important}
+.hub-top{padding:calc(14px + env(safe-area-inset-top,0px)) 24px 14px;border-bottom:1px solid var(--line);margin:0 -16px 24px}
+.hub-wrap{max-width:1180px;margin:0 auto}
+.hub-head{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:flex-end;margin-bottom:20px}.hub-head h1{margin:0 0 4px;font-size:1.75rem}.hub-head p{margin:0}
+.hub-head .btn.primary{width:auto;margin:0;padding:10px 18px}
+#hub-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr));gap:16px}
+.hcard{display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.hcover{height:140px;display:grid;place-items:center;font:700 3rem var(--font);color:rgb(255 255 255/.55)}
+.hbody{padding:14px;display:flex;flex-direction:column;gap:10px;flex:1}.hbody h2{margin:0;font-size:1.15rem}
+.hbody p{margin:0;color:var(--muted);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;flex:1}
+.hmeta{display:flex;gap:10px;align-items:center}.badge{padding:2px 8px;border-radius:6px;background:#37304b;color:var(--gold);font-size:.8rem;font-weight:600}
+.hact{display:flex;gap:8px}.hact .btn.primary{flex:1;width:auto;margin:0}
+.hnew{min-height:240px;align-items:center;justify-content:center;background:none;border:2px dashed var(--line);color:var(--muted);font:600 1rem var(--font);cursor:pointer}.hnew:hover{border-color:var(--gold);color:var(--gold)}
+.hub-top{display:flex;align-items:center}.save-pill{margin-left:auto;font-size:.8rem;color:var(--muted)}.save-pill[data-s=saved]{color:#7fd6a4}.save-pill[data-s=error]{color:#ff8b8b}
+</style>
+</head>
+<body data-page="overview" data-mode="prep" data-role="gm">
+<script>
+/* Persistência: espelha o localStorage no banco (API Node + Prisma). Sem API, o app segue em modo local. */
+(() => {
+const API = "/api", H = { "Content-Type": "application/json" }, LOCAL = new Set(["vtt.preferences", "vtt.active"]);
+const RE = /^vtt\.(?:c\.([^.]+)\.)?(campaign|maps|notes|session|table)$/;
+const TXT = { local: "Modo local (sem banco)", saving: "Salvando…", saved: "✓ Salvo no banco", error: "⚠ Erro ao salvar. Tentando de novo…" };
+const raw = { set: Storage.prototype.setItem, del: Storage.prototype.removeItem };
+const pending = new Map(), sent = new Map(), syncKeys = () => Object.keys(localStorage).filter((k) => k.startsWith("vtt.") && !LOCAL.has(k));
+let online = false, state = "local", timer, busy = false, failures = 0;
+function paint() { document.querySelectorAll(".save-pill").forEach((p) => { p.textContent = TXT[state]; p.dataset.s = state; }); }
+function show(s) { state = s; paint(); }
+function send(k, v, keepalive) {
+  const m = RE.exec(k), url = k === "vtt.hub" ? `${API}/hub` : `${API}/campaigns/${m[1] || "coroa"}/${m[2]}`;
+  return fetch(url, v === null ? { method: "DELETE", keepalive } : { method: "PUT", headers: H, body: v, keepalive });
+}
+function queue(k, v) {
+  if (!online || (k !== "vtt.hub" && !RE.test(k)) || (k === "vtt.hub" && v === null) || sent.get(k) === v) return;
+  pending.set(k, v); show("saving"); clearTimeout(timer); timer = setTimeout(flush, 600);
+}
+async function flush() {
+  if (busy) return; busy = true;
+  try {
+    for (const k of [...pending.keys()].sort((a, b) => (b === "vtt.hub") - (a === "vtt.hub"))) {
+      const v = pending.get(k), r = await send(k, v, false);
+      if (!r.ok && r.status !== 404) throw new Error(`HTTP ${r.status}`);
+      if (pending.get(k) === v) pending.delete(k);
+      if (v === null) sent.delete(k); else sent.set(k, v);
+    }
+    failures = 0; show(pending.size ? "saving" : "saved");
+  } catch { failures++; show("error"); clearTimeout(timer); timer = setTimeout(flush, Math.min(30000, 1000 * 2 ** failures)); }
+  finally { busy = false; if (pending.size && !failures) { clearTimeout(timer); timer = setTimeout(flush, 200); } }
+}
+try { // hidratação síncrona: o app lê o storage logo ao iniciar
+  const x = new XMLHttpRequest(); x.open("GET", `${API}/export`, false); x.send();
+  if (x.status !== 200) throw new Error("sem API");
+  const db = JSON.parse(x.responseText); online = true;
+  Storage.prototype.setItem = function (k, v) { raw.set.call(this, k, v); if (this === localStorage) queue(k, String(v)); };
+  Storage.prototype.removeItem = function (k) { raw.del.call(this, k); if (this === localStorage) queue(k, null); };
+  if (Object.keys(db).length) { syncKeys().forEach((k) => raw.del.call(localStorage, k)); for (const [k, v] of Object.entries(db)) { raw.set.call(localStorage, k, v); sent.set(k, v); } }
+  else syncKeys().forEach((k) => queue(k, localStorage.getItem(k))); // banco vazio: migra o que já existe no navegador
+  state = pending.size ? "saving" : "saved";
+} catch { online = false; }
+addEventListener("DOMContentLoaded", () => { paint(); // registrado depois do app, para rodar por último
+  addEventListener("pagehide", () => { if (online) pending.forEach((v, k) => send(k, v, true).catch(() => {})); }); });
+})();
+</script>
+<div id="hub"><div class="hub-top"><span class="brand">✧ CRÔNICA</span><a class="btn" href="/mestre" style="margin-left:12px;text-decoration:none">Minha conta</a><span class="save-pill" role="status"></span></div><div class="hub-wrap">
+<div class="hub-head"><div><h1>Seus mundos</h1><p class="muted">Escolha uma campanha para continuar ou comece uma nova.</p></div><button class="btn primary" id="hub-new" type="button">＋ Nova campanha</button></div>
+<div id="hub-grid"></div></div></div>
+<dialog id="hub-dlg"><form id="hub-form"><h3 id="hub-title">Nova campanha</h3>
+<label class="fld">Nome<input name="cname" required maxlength="60"></label>
+<label class="fld">Sistema de RPG<input name="csystem" list="systems" required maxlength="40" placeholder="D&D 5e"></label>
+<datalist id="systems"><option value="D&D 5e"><option value="Pathfinder 2e"><option value="Call of Cthulhu"><option value="Tormenta20"><option value="Vampiro: A Máscara"><option value="Outro"></datalist>
+<label class="fld">Descrição<textarea name="cdesc" maxlength="400"></textarea></label>
+<label class="fld">Imagem de capa (opcional)<input name="ccover" type="file" accept="image/*"></label>
+<div class="dlg-row"><button type="button" class="btn" id="hub-del" hidden>Excluir</button><button type="button" class="btn" id="hub-cancel">Cancelar</button><button class="btn primary" type="submit">Salvar</button></div></form></dialog>
+<script>
+(() => {
+const HK = "vtt.hub", AK = "vtt.active", $ = (q) => document.querySelector(q);
+let hub = null, active = null, tt;
+try { hub = JSON.parse(localStorage.getItem(HK)); active = localStorage.getItem(AK); } catch { /* sem storage */ }
+if (!Array.isArray(hub?.campaigns)) hub = { campaigns: [{ id: "coroa", name: "A Coroa de Cinzas", system: "D&D 5e", hue: 265, desc: "Vael foi soterrada por cinzas há duas décadas. Agora, um culto procura a relíquia que a destruiu, e só um grupo de forasteiros pode impedi-lo." }] };
+const camp = hub.campaigns.find((c) => c.id === active);
+window.CK = (n) => (camp.id === "coroa" ? `vtt.${n}` : `vtt.c.${camp.id}.${n}`); // "coroa" mantém as chaves antigas: nada é migrado
+window.BLANK = !!camp && camp.id !== "coroa"; window.__HUB_ONLY = !camp;
+const el = (t, txt, cls) => { const n = document.createElement(t); n.textContent = txt; if (cls) n.className = cls; return n; };
+function toast(m) { const t = $("#toast"); if (!t) return; t.textContent = m; t.classList.add("show"); clearTimeout(tt); tt = setTimeout(() => t.classList.remove("show"), 3000); }
+function save() { try { localStorage.setItem(HK, JSON.stringify(hub)); return true; } catch { toast("Armazenamento cheio: tente uma capa menor."); return false; } }
+save();
+if (camp) {
+  addEventListener("DOMContentLoaded", () => {
+    document.title = `${camp.name} · Crônica`; $("#side strong").textContent = camp.name;
+    const h = $("[data-page=overview] h2"); h.textContent = camp.name; h.nextElementSibling.textContent = camp.desc || "";
+    $("#hub-back").onclick = () => { try { localStorage.removeItem(AK); } catch { /* ok */ } setTimeout(() => location.reload(), 450); };
+  });
+  return;
+}
+document.body.dataset.view = "hub";
+const nSess = (c) => { try { const d = JSON.parse(localStorage.getItem(c.id === "coroa" ? "vtt.campaign" : `vtt.c.${c.id}.campaign`)); if (Array.isArray(d?.sessions)) return d.sessions.length; } catch { /* usa padrão */ } return c.id === "coroa" ? 3 : 0; };
+function card(c) {
+  const a = document.createElement("article"); a.className = "hcard";
+  const cv = el("div", c.cover ? "" : (c.name[0] || "✧").toUpperCase(), "hcover");
+  cv.style.background = c.cover ? `center / cover url("${c.cover}")` : `linear-gradient(135deg, hsl(${c.hue} 45% 32%), hsl(${(c.hue + 45) % 360} 40% 16%))`;
+  const n = nSess(c), meta = el("div", "", "hmeta"); meta.append(el("span", c.system, "badge"), el("small", `${n} ${n === 1 ? "sessão" : "sessões"}`));
+  const enter = el("button", "Entrar", "btn primary"), ed = el("button", "✎", "btn");
+  enter.type = ed.type = "button"; ed.setAttribute("aria-label", `Editar ${c.name}`);
+  enter.onclick = () => { try { localStorage.setItem(AK, c.id); } catch { /* ok */ } location.reload(); };
+  ed.onclick = () => openCamp(c);
+  const act = el("div", "", "hact"); act.append(enter, ed);
+  const body = el("div", "", "hbody"); body.append(el("h2", c.name), meta, el("p", c.desc || "Sem descrição."), act);
+  a.append(cv, body); return a;
+}
+function render() {
+  const add = el("button", "＋ Nova campanha", "hcard hnew"); add.type = "button"; add.onclick = () => openCamp();
+  $("#hub-grid").replaceChildren(...hub.campaigns.map(card), add);
+}
+let editing = null;
+function openCamp(c) {
+  editing = c || null; const f = $("#hub-form"); f.reset();
+  $("#hub-title").textContent = c ? "Editar campanha" : "Nova campanha";
+  f.elements.cname.value = c?.name || ""; f.elements.csystem.value = c?.system || ""; f.elements.cdesc.value = c?.desc || "";
+  const del = $("#hub-del"); del.hidden = !c; del.textContent = "Excluir"; delete del.dataset.sure;
+  $("#hub-dlg").showModal(); f.elements.cname.focus();
+}
+async function cover(file) {
+  const u = URL.createObjectURL(file), im = new Image(); im.src = u; await im.decode();
+  const k = Math.min(1, 640 / im.width), cv = document.createElement("canvas"); cv.width = Math.round(im.width * k); cv.height = Math.round(im.height * k);
+  cv.getContext("2d").drawImage(im, 0, 0, cv.width, cv.height); URL.revokeObjectURL(u); return cv.toDataURL("image/jpeg", 0.7);
+}
+$("#hub-form").onsubmit = async (e) => {
+  e.preventDefault(); const f = e.target.elements, file = f.ccover.files[0], isNew = !editing;
+  const c = editing || { id: crypto.randomUUID().slice(0, 8), hue: [...f.cname.value].reduce((s, ch) => s + ch.charCodeAt(0) * 7, 0) % 360 };
+  Object.assign(c, { name: f.cname.value.trim(), system: f.csystem.value.trim(), desc: f.cdesc.value.trim() });
+  if (file) { try { c.cover = await cover(file); } catch { toast("Não foi possível ler essa imagem."); } }
+  if (isNew) hub.campaigns.push(c);
+  save(); $("#hub-dlg").close(); render(); toast(isNew ? `Campanha “${c.name}” criada.` : "Campanha atualizada.");
+};
+$("#hub-del").onclick = (e) => {
+  const b = e.target; if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = "Confirmar exclusão"; return; }
+  const pre = editing.id === "coroa" ? "vtt." : `vtt.c.${editing.id}.`;
+  ["notes", "session", "table", "campaign", "maps"].forEach((n) => { try { localStorage.removeItem(pre + n); } catch { /* ok */ } });
+  hub.campaigns = hub.campaigns.filter((x) => x !== editing); save(); $("#hub-dlg").close(); render(); toast("Campanha excluída.");
+};
+$("#hub-cancel").onclick = () => $("#hub-dlg").close(); $("#hub-new").onclick = () => openCamp();
+render();
+})();
+</script>
+<main id="stage"><canvas id="map" aria-label="Mapa da mesa. Arraste para mover a vista, use a roda do mouse para dar zoom, arraste tokens para movê-los."></canvas></main>
+
+<div class="bar" role="toolbar" aria-label="Controles rápidos">
+  <button class="btn" id="hub-back" type="button" aria-label="Voltar às campanhas">⌂ Campanhas</button><span class="brand">✧ CRÔNICA</span>
+  <div class="seg" id="modes" role="group" aria-label="Modo da campanha"><button data-mode="prep" aria-pressed="true">Preparação</button><button data-mode="table" aria-pressed="false">Mesa ao vivo</button></div>
+  <div class="seg" id="roles" role="group" aria-label="Visão"><button data-role="gm" aria-pressed="true">Mestre</button><button data-role="player" aria-pressed="false">Jogador</button></div>
+  <button class="btn gm-only" id="io" type="button">⇅ Backup</button>
+  <output id="scene-label" class="only-table">Cena: Taverna do Corvo</output>
+  <span class="save-pill" role="status"></span>
+</div>
+
+
+  <div class="seg only-table" id="tools" role="group" aria-label="Ferramenta"><button data-tool="move" aria-pressed="true">Mover</button><button data-tool="reveal" aria-pressed="false">Revelar</button><button data-tool="hide" aria-pressed="false">Ocultar</button><button data-tool="ruler" aria-pressed="false">Régua</button><button data-tool="cone" aria-pressed="false">Cone</button><button data-tool="sphere" aria-pressed="false">Esfera</button></div>
+<div class="zoombar only-table"><output id="zoom" class="only-table" aria-label="Zoom do mapa">100%</output><button class="btn only-table" id="fit" type="button">Centralizar</button></div>
+<nav id="side" aria-label="Páginas de preparação"><small class="brand">CAMPANHA</small><strong>A Coroa de Cinzas</strong><button data-nav="overview" aria-current="page">▤ Visão geral</button><button data-nav="plan" class="gm-only">▦ Planejador</button><button data-nav="sheets" class="gm-only">◇ Fichas e bestiário</button></nav>
+
+<section class="float tr" data-collapsed="narrow">
+  <button class="panel-head" aria-expanded="true" aria-controls="init-body"><span>Iniciativa</span><small id="round">Rodada 1</small></button>
+  <div class="panel-body" id="init-body">
+    <ol class="init" id="init-list" aria-live="polite"></ol>
+    <button class="btn primary" id="next" type="button">Próximo turno (N)</button>
+    <div id="hp-box"><h3 style="margin:12px 0 6px;color:var(--amber);font-size:.75rem;text-transform:uppercase">Pontos de vida</h3><label class="mod gm-only">Valor <input id="hp-amt" type="number" min="1" value="5"></label><ul class="log" id="hp-list" aria-live="polite"></ul><button class="btn gm-only" id="roll-init" type="button" style="width:100%;margin-top:8px">Rolar iniciativa dos que faltam</button></div>
+    <div class="row gm-only"><select id="cond" class="btn" aria-label="Condição"><option>Envenenado</option><option>Paralisado</option><option>Concentrando</option><option>Caído</option></select><input id="cond-turns" type="number" min="1" placeholder="Turnos" aria-label="Duração em turnos"><small>use ＋</small></div>
+    <form class="row" id="init-form"><input id="in-name" placeholder="Nome" aria-label="Nome do combatente" required><input id="in-val" placeholder="Ini." aria-label="Iniciativa" inputmode="numeric" required><button type="submit">Adicionar</button></form>
+  </div>
+</section>
+
+<section class="float br" data-collapsed="narrow">
+  <button class="panel-head" aria-expanded="true" aria-controls="dice-body"><span>Dados</span></button>
+  <div class="panel-body" id="dice-body">
+    <div class="dice" id="dice"></div>
+    <label class="mod">Modificador <input id="mod" type="number" value="0" min="-20" max="20"></label>
+    <form id="expr-form"><input class="search" id="expr" placeholder="2d20kh1+5 (Enter)" aria-label="Expressão de dados"></form><label class="gm-only"><input type="checkbox" id="secret">Rolagem secreta</label>
+    <ul class="log" id="log" aria-live="polite" aria-label="Histórico de rolagens"></ul>
+  </div>
+</section>
+
+<section class="float bl" data-collapsed="always">
+  <button class="panel-head" aria-expanded="false" aria-controls="perf-body"><span>Desempenho e camadas</span></button>
+  <div class="panel-body" id="perf-body" hidden>
+    <label>Perfil&nbsp;<select id="profile"><option value="economy">Economia</option><option value="balanced">Equilibrado</option><option value="quality">Qualidade</option><option value="custom" disabled>Personalizado</option></select></label>
+    <fieldset><legend>Limite de FPS</legend><label><input type="radio" name="fps" value="30">30 FPS</label><label><input type="radio" name="fps" value="60">60 FPS</label></fieldset>
+    <fieldset><legend>Névoa e iluminação</legend><label><input type="radio" name="lighting" value="dynamic">Dinâmica: visão ao redor dos heróis</label><label><input type="radio" name="lighting" value="static">Estática: revelada pelo Mestre</label></fieldset>
+    <div class="stack">
+      <label><input type="checkbox" id="tex">Texturas a 50% (conexão lenta)</label>
+      <label><input type="checkbox" id="particles">Partículas</label>
+      <label><input type="checkbox" id="weather">Efeito de chuva</label>
+      <label><input type="checkbox" id="dice3d">Dado 3D</label>
+      <label>Grade&nbsp;<input type="range" id="cell" min="70" max="140" step="5"><output id="cell-out"></output></label>
+    </div>
+    <fieldset style="margin-top:10px"><legend>Camadas</legend><div class="stack" id="layers"></div></fieldset>
+  </div>
+</section>
+
+<main id="prep" aria-label="Preparação da campanha"><div class="grid">
+<section class="card" data-page="overview"><h2>A Coroa de Cinzas</h2>
+<p>Vael foi soterrada por cinzas há duas décadas. Agora, um culto procura a relíquia que a destruiu, e só um grupo de forasteiros pode impedi-lo.</p>
+<h3>Linha do tempo <button class="btn gm-only" data-add="timeline" type="button" aria-label="Adicionar">＋</button></h3><ol class="tl" id="timeline"></ol>
+<h3>Diário de sessões <button class="btn gm-only" data-add="sessions" type="button" aria-label="Adicionar">＋</button></h3><ul class="list" id="sessions"></ul>
+<h3>Missões <button class="btn gm-only" data-add="quests" type="button" aria-label="Adicionar">＋</button></h3><ul class="list" id="quests"></ul></section>
+<section class="card" data-page="overview"><h2>Notas</h2>
+<div class="seg" id="note-tabs" role="group" aria-label="Tipo de nota"><button data-note="gm" aria-pressed="true">Notas do Mestre</button><button data-note="shared" aria-pressed="false">Handouts compartilhados</button></div>
+<p class="muted" id="note-hint"></p>
+<div id="editor" class="editor" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Editor de notas" spellcheck="false"></div>
+<div id="ficha" class="ficha" aria-live="polite"></div></section>
+<section class="card gm-only" data-page="sheets"><h2>Personagens do grupo <button class="btn gm-only" data-add="party" type="button" aria-label="Novo herói">＋</button></h2><ul class="list" id="party"></ul></section>
+<section class="card gm-only" data-page="sheets"><h2>Inventário do grupo</h2><ul class="list" id="loot"></ul><form id="loot-form"><input class="search" id="loot-new" placeholder="Novo item (Enter)" aria-label="Novo item"></form></section>
+<section class="card gm-only" data-page="sheets"><h2>Entidades</h2><button class="btn" id="ent-add" type="button">＋ Nova entidade</button><div class="chips" id="chips"></div><input class="search" id="bank-search" type="search" placeholder="Buscar por nome" aria-label="Buscar entidades"><ul class="list" id="bank-list"></ul></section>
+<section class="card gm-only" data-page="plan"><h2>Cenas e ambiência <button class="btn gm-only" data-add="scenes" type="button" aria-label="Nova cena">＋</button></h2><ul class="list" id="scenes"></ul>
+<div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:12px"><button class="btn" id="amb-toggle" type="button">Tocar ambiência</button><label>Volume <input type="range" id="vol" min="0" max="100" value="40"></label></div>
+<p class="muted" style="margin-top:8px">O som é sintetizado no navegador e troca suavemente ao ativar outra cena.</p></section>
+<section class="card gm-only" data-page="plan"><h2>Sessão</h2>
+<h3>Na sessão passada</h3><textarea class="search" data-field="recap"></textarea>
+<h3>Preparação</h3><ul class="list" id="checklist"></ul><form id="check-form"><input class="search" id="check-new" placeholder="Novo item (Enter)" aria-label="Novo item de preparação"></form>
+<h3>Ganchos</h3><textarea class="search" data-field="hooks"></textarea>
+<h3>XP e marcos</h3><textarea class="search" data-field="xp"></textarea>
+<h3>Consequências</h3><textarea class="search" data-field="consequences"></textarea>
+<h3>Calendário</h3><p id="calendar"></p><button class="btn" id="next-day" type="button">Avançar um dia</button></section>
+<section class="card gm-only" data-page="plan"><h2>Improviso</h2><button class="btn" id="gen-npc" type="button">NPC rápido</button> <button class="btn" id="gen-loot" type="button">Tesouro</button><p id="generated" aria-live="polite" style="margin-top:10px"></p>
+<h3>Rascunho</h3><textarea class="search" data-field="scratch"></textarea></section>
+</div></main>
+<ul id="mention-list" class="mentions" role="listbox" aria-label="Sugestões" hidden></ul>
+<div id="toast" class="toast" role="status"></div>
+<section class="float ml gm-only"><button class="panel-head" aria-expanded="false" aria-controls="bank-body"><span>Entidades</span><small>arraste para o mapa</small></button><div class="panel-body" id="bank-body" hidden><ul class="list" id="bank-table"></ul></div></section>
+<div class="die" id="die" aria-hidden="true"></div>
+
+<script>
+(() => {
+"use strict";
+if (window.__HUB_ONLY) return; // tela de campanhas: o app não inicia
+const $ = (selector) => document.querySelector(selector);
+const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
+const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/* ---------- Constants ---------- */
+const LAYERS = ["map", "grid", "objects", "tokens", "effects", "fog"];
+const LAYER_LABELS = { map: "Mapa", grid: "Grade", objects: "Objetos e armadilhas", tokens: "Tokens", effects: "Efeitos", fog: "Névoa de guerra" };
+const GRID = { min: 70, max: 140, cols: 24, rows: 16 };
+const ZOOM = { min: 0.1, max: 4, step: 1.1 };
+const VISION_RADIUS = 4.5;
+const PRESETS = {
+  economy: { fps: 30, lighting: "static", texScale: 0.5, particles: false, weather: false, dice3d: false },
+  balanced: { fps: 30, lighting: "dynamic", texScale: 1, particles: true, weather: false, dice3d: false },
+  quality: { fps: 60, lighting: "dynamic", texScale: 1, particles: true, weather: true, dice3d: true },
+};
+const FLOORS = [[2,2,6,5],[10,2,5,4],[17,3,6,6],[3,9,5,5],[10,9,7,5],[19,11,4,4],[8,3,2,1],[15,3,2,1],[4,7,1,2],[12,6,1,3],[8,11,2,1],[17,12,2,1],[20,9,1,2]];
+const TRAPS = [[5,4],[12,3],[13,11]];
+const DICE = [4, 6, 8, 10, 12, 20, 100];
+const STORE_KEY = "vtt.preferences";
+
+/* ---------- Persisted preferences ---------- */
+function loadPrefs() { try { return JSON.parse(localStorage.getItem(STORE_KEY)); } catch { return null; } }
+function savePrefs() { try { localStorage.setItem(STORE_KEY, JSON.stringify({ profile, settings, cell })); } catch { /* storage unavailable */ } }
+const saved = loadPrefs();
+let profile = PRESETS[saved?.profile] || saved?.profile === "custom" ? saved.profile : "balanced";
+let settings = { ...PRESETS.balanced, ...(saved?.settings || {}) };
+settings.fps = settings.fps === 60 ? 60 : 30;
+settings.texScale = settings.texScale === 0.5 ? 0.5 : 1;
+let cell = clamp(Number(saved?.cell) || 100, GRID.min, GRID.max);
+
+/* ---------- Game state ---------- */
+const layerOn = Object.fromEntries(LAYERS.map((id) => [id, true]));
+let role = "gm", tool = "move";
+const cam = { x: 0, y: 0, zoom: 1 };
+const tokens = [
+  { id: "aelin", name: "Aelin", tx: 3.5, ty: 3.5, color: "#5b8def", pc: true },
+  { id: "borin", name: "Borin", tx: 4.5, ty: 4.5, color: "#4fbf8a", pc: true },
+  { id: "cael", name: "Cael", tx: 3.5, ty: 5.5, color: "#b98cf0", pc: true },
+  { id: "goblin-a", name: "Goblin A", tx: 12.5, ty: 3.5, color: "#d9644a", pc: false },
+  { id: "goblin-b", name: "Goblin B", tx: 13.5, ty: 4.5, color: "#d9644a", pc: false },
+  { id: "ogro", name: "Ogro", tx: 13.5, ty: 11.5, color: "#c0392b", pc: false },
+];
+const revealed = new Uint8Array(GRID.cols * GRID.rows);
+let particles = [];
+let init = { combatants: [], active: null, round: 1 };
+
+/* ---------- Initiative rules (pure) ---------- */
+const byOrder = (a, b) => b.init - a.init || b.dex - a.dex || a.name.localeCompare(b.name);
+const addCombatant = (s, c) => { const combatants = [...s.combatants, c].sort(byOrder); return { ...s, combatants, active: s.active ?? combatants[0].id }; };
+function advanceTurn(s) {
+  if (!s.combatants.length) return s;
+  const i = s.combatants.findIndex((c) => c.id === s.active), n = (i + 1) % s.combatants.length;
+  const tick = (c) => (c.id !== s.active || !c.conditions ? c : { ...c, conditions: c.conditions.map((x) => (x.left ? { ...x, left: x.left - 1 } : x)).filter((x) => x.left !== 0) });
+  return { ...s, combatants: s.combatants.map(tick), active: s.combatants[n].id, round: i >= 0 && n === 0 ? s.round + 1 : s.round };
+}
+function removeCombatant(s, id) {
+  const i = s.combatants.findIndex((c) => c.id === id);
+  if (i < 0) return s;
+  const combatants = s.combatants.filter((c) => c.id !== id);
+  if (!combatants.length) return { combatants, active: null, round: 1 };
+  if (id !== s.active) return { ...s, combatants };
+  return { combatants, active: combatants[i % combatants.length].id, round: i === s.combatants.length - 1 ? s.round + 1 : s.round };
+}
+[["aelin", 18, 3, "Aelin"], ["goblin-a", 15, 2, "Goblin A"], ["borin", 14, 1, "Borin"], ["cael", 12, 2, "Cael"], ["ogro", 9, 0, "Ogro"], ["goblin-b", 7, 2, "Goblin B"]]
+  .forEach(([id, value, dex, name]) => { init = addCombatant(init, { id, tokenId: id, name, init: value, dex }); });
+
+/* ---------- Canvas + on-demand scheduler ---------- */
+const stage = $("#stage"), canvas = $("#map"), ctx = canvas.getContext("2d", { alpha: false });
+let dpr = 1, viewW = 0, viewH = 0, fitted = false, rafId = null, lastFrame = -Infinity;
+
+function requestRender() { if (rafId === null) rafId = requestAnimationFrame(onFrame); }
+function onFrame(now) {
+  rafId = null;
+  if (now - lastFrame < 1000 / settings.fps - 1) { requestRender(); return; }
+  const dt = Math.min(now - lastFrame, 100) / 1000;
+  lastFrame = now;
+  render(dt);
+  if (particles.length || (settings.weather && layerOn.effects)) requestRender(); // idle = zero frames
+}
+new ResizeObserver(() => {
+  const box = stage.getBoundingClientRect();
+  dpr = window.devicePixelRatio || 1; viewW = box.width; viewH = box.height;
+  canvas.width = Math.round(viewW * dpr); canvas.height = Math.round(viewH * dpr);
+  if (!fitted && viewW > 0) { fitted = true; fitCamera(); }
+  requestRender();
+}).observe(stage);
+
+function fitCamera() {
+  const w = GRID.cols * cell, h = GRID.rows * cell;
+  cam.zoom = clamp(Math.min(viewW / w, viewH / h) * 0.9, ZOOM.min, ZOOM.max);
+  cam.x = (viewW - w * cam.zoom) / 2; cam.y = (viewH - h * cam.zoom) / 2;
+  requestRender();
+}
+const toWorld = (event) => {
+  const box = stage.getBoundingClientRect(), sx = event.clientX - box.left, sy = event.clientY - box.top;
+  return { sx, sy, x: (sx - cam.x) / cam.zoom, y: (sy - cam.y) / cam.zoom };
+};
+
+/* ---------- Map texture (offscreen; tiles would split above 4096px) ---------- */
+let mapCanvas = null, builtWith = null;
+function mulberry32(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function buildMap() {
+  const scale = settings.texScale, w = GRID.cols * cell, h = GRID.rows * cell, rand = mulberry32(7);
+  mapCanvas = document.createElement("canvas");
+  mapCanvas.width = Math.round(w * scale); mapCanvas.height = Math.round(h * scale);
+  const g = mapCanvas.getContext("2d");
+  g.scale(scale, scale);
+  g.fillStyle = "#26262d"; g.fillRect(0, 0, w, h);
+  if (sceneImg) { const k = Math.max(w / sceneImg.width, h / sceneImg.height), iw = sceneImg.width * k, ih = sceneImg.height * k; g.drawImage(sceneImg, (w - iw) / 2, (h - ih) / 2, iw, ih); }
+  for (const [c, r, cw, ch] of (sceneImg ? [] : FLOORS)) {
+    g.fillStyle = "#3b3b46"; g.fillRect(c * cell, r * cell, cw * cell, ch * cell);
+    g.fillStyle = "rgba(255,255,255,.05)";
+    for (let i = 0; i < cw * ch * 6; i++) g.fillRect((c + rand() * cw) * cell, (r + rand() * ch) * cell, cell * 0.12, cell * 0.07);
+    g.strokeStyle = "#55556a"; g.lineWidth = cell * 0.05; g.strokeRect(c * cell, r * cell, cw * cell, ch * cell);
+  }
+  builtWith = { scale, cell };
+}
+
+/* ---------- Layer drawers ---------- */
+const isRevealed = (col, row) => revealed[row * GRID.cols + col] === 1;
+const activeTokenId = () => init.combatants.find((c) => c.id === init.active)?.tokenId;
+const TOKEN_STYLE = { "#5b8def": ["#2f3d5f", "#acc7fd"], "#4fbf8a": ["#2d4a40", "#a5dcc1"], "#b98cf0": ["#45365c", "#dbc9ff"], "#d9644a": ["#563940", "#f0aaa0"], "#c0392b": ["#563940", "#f0aaa0"] };
+const drawers = {
+  map() { ctx.imageSmoothingQuality = "high"; ctx.drawImage(mapCanvas, 0, 0, GRID.cols * cell, GRID.rows * cell); },
+  grid() {
+    const w = GRID.cols * cell, h = GRID.rows * cell;
+    ctx.lineWidth = 1 / cam.zoom; ctx.strokeStyle = "rgba(255,255,255,.15)"; ctx.beginPath();
+    for (let c = 0; c <= GRID.cols; c++) { ctx.moveTo(c * cell, 0); ctx.lineTo(c * cell, h); }
+    for (let r = 0; r <= GRID.rows; r++) { ctx.moveTo(0, r * cell); ctx.lineTo(w, r * cell); }
+    ctx.stroke();
+  },
+  objects() {
+    if (role !== "gm") return; // hidden traps stay hidden from players
+    ctx.fillStyle = "#e4bd79"; ctx.strokeStyle = "#261c42"; ctx.lineWidth = cell * 0.03;
+    for (const [c, r] of (sceneImg ? [] : TRAPS)) {
+      const x = (c + 0.5) * cell, y = (r + 0.5) * cell, s = cell * 0.28;
+      ctx.beginPath(); ctx.moveTo(x, y - s); ctx.lineTo(x + s, y + s * 0.8); ctx.lineTo(x - s, y + s * 0.8); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#261c42"; ctx.font = `700 ${cell * 0.28}px sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText("!", x, y + s * 0.15); ctx.fillStyle = "#e4bd79";
+    }
+  },
+  tokens() {
+    const turnId = activeTokenId();
+    for (const t of tokens) {
+      if (role === "player" && (t.hidden || (!t.pc && !isRevealed(Math.floor(t.tx), Math.floor(t.ty))))) continue;
+      ctx.globalAlpha = t.hidden ? 0.45 : 1;
+      const x = t.tx * cell, y = t.ty * cell, radius = cell * 0.4;
+      ctx.beginPath(); ctx.arc(x, y, radius, 0, Math.PI * 2);
+      const [fill, ring] = TOKEN_STYLE[t.color] ?? [t.color, "#f2eff8"];
+      ctx.fillStyle = fill; ctx.fill();
+      ctx.lineWidth = cell * (t.id === turnId ? 0.07 : 0.04); ctx.strokeStyle = t.id === turnId ? "#e4bd79" : ring; ctx.stroke();
+      ctx.fillStyle = "#fff"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.font = `700 ${cell * 0.38}px sans-serif`;
+      ctx.fillText(t.name[0], x, y + cell * 0.02);
+      ctx.font = `700 ${cell * 0.17}px sans-serif`; ctx.lineWidth = cell * 0.05; ctx.strokeStyle = "#1e1e24"; ctx.lineJoin = "round";
+      ctx.strokeText(t.name, x, y + radius + cell * 0.16); ctx.fillText(t.name, x, y + radius + cell * 0.16);
+    }
+  },
+  effects(dt) {
+    for (const p of particles) { p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt; }
+    particles = particles.filter((p) => p.life > 0);
+    for (const p of particles) { ctx.globalAlpha = clamp(p.life / p.max, 0, 1); ctx.fillStyle = p.color; ctx.beginPath(); ctx.arc(p.x, p.y, cell * 0.04, 0, Math.PI * 2); ctx.fill(); }
+    ctx.globalAlpha = 1;
+    if (!settings.weather) return;
+    ctx.save(); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.strokeStyle = "rgba(170,190,230,.28)"; ctx.lineWidth = 1; ctx.beginPath();
+    for (const d of rain) {
+      d.y = (d.y + dt * d.s * 1.1) % 1;
+      const x = d.x * viewW, y = d.y * viewH; ctx.moveTo(x, y); ctx.lineTo(x - 4, y + 14);
+    }
+    ctx.stroke(); ctx.restore();
+  },
+  fog() {
+    const dynamic = settings.lighting === "dynamic", pcs = tokens.filter((t) => t.pc), gm = role === "gm";
+    const dense = new Path2D(), dim = new Path2D();
+    for (let r = 0; r < GRID.rows; r++) for (let c = 0; c < GRID.cols; c++) {
+      if (!isRevealed(c, r)) dense.rect(c * cell, r * cell, cell, cell);
+      else if (dynamic && !pcs.some((t) => Math.hypot(t.tx - c - 0.5, t.ty - r - 0.5) <= VISION_RADIUS)) dim.rect(c * cell, r * cell, cell, cell);
+    }
+    ctx.fillStyle = `rgba(22,22,28,${gm ? 0.6 : 0.97})`; ctx.fill(dense);
+    ctx.fillStyle = `rgba(22,22,28,${gm ? 0.32 : 0.6})`; ctx.fill(dim);
+  },
+};
+const rain = Array.from({ length: 140 }, () => ({ x: Math.random(), y: Math.random(), s: 0.6 + Math.random() * 0.6 }));
+
+let shape = null;
+function drawShape({ type, a, b }) {
+  const length = Math.hypot(b.x - a.x, b.y - a.y), angle = Math.atan2(b.y - a.y, b.x - a.x), half = Math.atan(0.5);
+  ctx.beginPath(); ctx.strokeStyle = "#e4bd79"; ctx.fillStyle = "rgba(224,176,74,.22)"; ctx.lineWidth = 3 / cam.zoom;
+  if (type === "sphere") ctx.arc(a.x, a.y, length, 0, Math.PI * 2);
+  else if (type === "cone") { const side = length / Math.cos(half); ctx.moveTo(a.x, a.y); for (const d of [-half, half]) ctx.lineTo(a.x + side * Math.cos(angle + d), a.y + side * Math.sin(angle + d)); ctx.closePath(); }
+  else { ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); }
+  if (type !== "ruler") ctx.fill();
+  ctx.stroke();
+  ctx.font = `700 ${16 / cam.zoom}px sans-serif`; ctx.fillStyle = "#fff"; ctx.fillText(`${(length / cell * 1.5).toFixed(1)} m`, b.x + 8 / cam.zoom, b.y);
+}
+let lastZoomLabel = "";
+function render(dt) {
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.fillStyle = "#1E1E24"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.setTransform(dpr * cam.zoom, 0, 0, dpr * cam.zoom, dpr * cam.x, dpr * cam.y);
+  for (const id of LAYERS) if (layerOn[id]) { ctx.save(); drawers[id](dt); ctx.restore(); }
+  if (shape && role === "gm") drawShape(shape);
+  const label = `${Math.round(cam.zoom * 100)}%`;
+  if (label !== lastZoomLabel) { $("#zoom").textContent = lastZoomLabel = label; }
+}
+
+/* ---------- Vision, fog painting, effects ---------- */
+function updateVision() {
+  if (settings.lighting !== "dynamic") return;
+  for (const t of tokens.filter((token) => token.pc))
+    for (let r = 0; r < GRID.rows; r++) for (let c = 0; c < GRID.cols; c++)
+      if (Math.hypot(t.tx - c - 0.5, t.ty - r - 0.5) <= VISION_RADIUS) revealed[r * GRID.cols + c] = 1;
+}
+function paintFog(world, shouldReveal) {
+  const col = Math.floor(world.x / cell), row = Math.floor(world.y / cell);
+  for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
+    const c = col + dc, r = row + dr;
+    if (c >= 0 && r >= 0 && c < GRID.cols && r < GRID.rows) revealed[r * GRID.cols + c] = shouldReveal ? 1 : 0;
+  }
+  requestRender();
+}
+function burst(x, y, color, count) {
+  if (reduceMotion) return;
+  for (let i = 0; i < count; i++) {
+    const angle = Math.random() * Math.PI * 2, speed = cell * (0.8 + Math.random() * 2.2), life = 0.5 + Math.random() * 0.6;
+    particles.push({ x, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, life, max: life, color });
+  }
+  requestRender();
+}
+
+/* ---------- Pointer: pan, zoom, drag tokens, fog brush ---------- */
+const pointer = { mode: null, lastX: 0, lastY: 0, token: null, offX: 0, offY: 0 };
+const canMove = (t) => role === "gm" || t.pc;
+const tokenAt = (w) => [...tokens].reverse().find((t) => canMove(t) && Math.hypot(w.x - t.tx * cell, w.y - t.ty * cell) < cell * 0.4);
+
+stage.addEventListener("pointerdown", (e) => {
+  if (e.button > 1) return;
+  stage.setPointerCapture(e.pointerId);
+  const w = toWorld(e);
+  if (e.button === 0 && role === "gm" && ["ruler", "cone", "sphere"].includes(tool)) { shape = { type: tool, a: w, b: w }; pointer.mode = "measure"; requestRender(); return; }
+  if (e.button === 0 && role === "gm" && tool !== "move") { pointer.mode = "paint"; paintFog(w, tool === "reveal"); return; }
+  const t = e.button === 0 ? tokenAt(w) : null;
+  if (t) { Object.assign(pointer, { mode: "drag", token: t, from: { tx: t.tx, ty: t.ty }, offX: t.tx - w.x / cell, offY: t.ty - w.y / cell }); return; }
+  Object.assign(pointer, { mode: "pan", lastX: e.clientX, lastY: e.clientY });
+  stage.style.cursor = "grabbing";
+});
+stage.addEventListener("pointermove", (e) => {
+  if (!pointer.mode) return;
+  const w = toWorld(e);
+  if (pointer.mode === "measure") { shape.b = w; return requestRender(); }
+  if (pointer.mode === "paint") return paintFog(w, tool === "reveal");
+  if (pointer.mode === "drag") { pointer.token.tx = w.x / cell + pointer.offX; pointer.token.ty = w.y / cell + pointer.offY; }
+  else { cam.x += e.clientX - pointer.lastX; cam.y += e.clientY - pointer.lastY; pointer.lastX = e.clientX; pointer.lastY = e.clientY; }
+  requestRender();
+});
+const endPointer = () => {
+  if (pointer.mode === "drag") {
+    const t = pointer.token;
+    const col = clamp(Math.floor(t.tx), 0, GRID.cols - 1), row = clamp(Math.floor(t.ty), 0, GRID.rows - 1);
+    t.tx = t.ty = -99; // o próprio token não ocupa célula durante a busca
+    const slot = nearestFree(col, row);
+    Object.assign(t, slot ? { tx: slot.col + 0.5, ty: slot.row + 0.5 } : pointer.from); // snap to free cell
+    updateVision(); if (settings.particles) burst(t.tx * cell, t.ty * cell, t.color, 14);
+  }
+  Object.assign(pointer, { mode: null, token: null }); stage.style.cursor = "grab"; requestRender();
+};
+stage.addEventListener("pointerup", endPointer);
+stage.addEventListener("pointercancel", endPointer);
+stage.addEventListener("wheel", (e) => {
+  e.preventDefault();
+  const w = toWorld(e), next = clamp(cam.zoom * (e.deltaY < 0 ? ZOOM.step : 1 / ZOOM.step), ZOOM.min, ZOOM.max);
+  cam.x = w.sx - w.x * next; cam.y = w.sy - w.y * next; cam.zoom = next; // keeps the point under the cursor fixed
+  requestRender();
+}, { passive: false });
+
+/* ---------- Initiative UI ---------- */
+const element = (tag, text, className) => { const node = document.createElement(tag); node.textContent = text; if (className) node.className = className; return node; };
+const canPlayersSee = (t) => !t.hidden && (t.pc || isRevealed(Math.floor(t.tx), Math.floor(t.ty)));
+const isListed = (c) => role === "gm" || !c.tokenId || tokens.some((t) => t.id === c.tokenId && canPlayersSee(t));
+function renderInitiative() {
+  $("#round").textContent = `Rodada ${init.round}`;
+  const items = init.combatants.filter(isListed).map((c) => {
+    const li = document.createElement("li"); if (c.id === init.active) li.className = "on";
+    const info = element("span", c.name);
+    const setConditions = (list) => { init = { ...init, combatants: init.combatants.map((x) => (x.id === c.id ? { ...x, conditions: list } : x)) }; renderInitiative(); };
+    for (const cond of c.conditions ?? []) {
+      const chip = element("button", `${cond.name}${cond.left ? ` (${cond.left})` : ""}`, "cond"); chip.type = "button"; chip.disabled = role !== "gm"; chip.title = "Remover condição";
+      chip.onclick = () => setConditions(c.conditions.filter((x) => x !== cond));
+      info.append(document.createElement("br"), chip);
+    }
+    li.append(element("span", c.init, "v"), info);
+    if (role === "gm") {
+      const remove = element("button", "✕"); remove.type = "button"; remove.setAttribute("aria-label", `Remover ${c.name}`);
+      remove.onclick = () => { init = removeCombatant(init, c.id); renderInitiative(); requestRender(); };
+      const add = element("button", "＋"); add.type = "button"; add.setAttribute("aria-label", `Aplicar condição em ${c.name}`);
+      add.onclick = () => { const name = $("#cond").value, left = Math.max(0, parseInt($("#cond-turns").value, 10) || 0); setConditions([...(c.conditions ?? []).filter((x) => x.name !== name), { name, left }]); };
+      const actions = document.createElement("span"); actions.append(add, remove); li.append(actions);
+    }
+    return li;
+  });
+  $("#init-list").replaceChildren(...(items.length ? items : [element("li", "Ninguém na iniciativa. Adicione combatentes abaixo.", "empty")]));
+  $("#next").disabled = role !== "gm" || !init.combatants.length;
+  $("#init-form").hidden = role !== "gm";
+  requestRender();
+}
+const nextTurn = () => { if (role !== "gm") return; init = advanceTurn(init); renderInitiative(); };
+$("#next").onclick = nextTurn;
+$("#init-form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const name = $("#in-name").value.trim(), value = Number($("#in-val").value);
+  if (!name || Number.isNaN(value)) return;
+  init = addCombatant(init, { id: crypto.randomUUID(), name, init: value, dex: 0 });
+  e.target.reset(); renderInitiative();
+});
+const isTyping = (el) => el.isContentEditable || /INPUT|SELECT|TEXTAREA/.test(el.tagName);
+addEventListener("keydown", (e) => {
+  if (e.ctrlKey || e.metaKey || e.altKey || e.repeat || isTyping(e.target) || document.body.dataset.mode !== "table") return;
+  if (e.key.toLowerCase() === "n") nextTurn();
+  if (e.key === "Delete") removeHoveredToken();
+});
+
+/* ---------- Dice ---------- */
+function rollDie(sides) { const buffer = new Uint32Array(1); crypto.getRandomValues(buffer); return buffer[0] % sides + 1; }
+function roll(sides) {
+  const modifier = clamp(Number($("#mod").value) || 0, -20, 20), value = rollDie(sides), total = value + modifier;
+  const sign = modifier ? (modifier > 0 ? `+${modifier}` : `${modifier}`) : "";
+  const entry = element("li", `d${sides}${sign}: ${value}${modifier ? ` → ${total}` : ""}`, sides === 20 && value === 20 ? "crit" : sides === 20 && value === 1 ? "fumble" : "");
+  logRoll(entry); while ($("#log").children.length > 20) $("#log").lastChild.remove();
+  if (settings.particles) { const w = toWorld({ clientX: innerWidth / 2, clientY: innerHeight / 2 }); burst(w.x, w.y, "#e4bd79", 28); }
+  if (settings.dice3d && !reduceMotion) {
+    const die = $("#die"); die.textContent = String(total); die.classList.remove("roll"); void die.offsetWidth; die.classList.add("roll");
+    setTimeout(() => die.classList.remove("roll"), 1400);
+  }
+}
+DICE.forEach((sides) => { const b = element("button", `d${sides}`); b.type = "button"; b.onclick = () => roll(sides); $("#dice").append(b); });
+
+function rollExpression(text) {
+  const clean = text.replace(/\s/g, "").toLowerCase(), match = /^(\d{0,2})d(\d{1,3})(?:k([hl])(\d{1,2}))?([+-]\d{1,3})?$/.exec(clean);
+  const count = Number(match?.[1] || 1), sides = Number(match?.[2]), keep = match?.[4] ? Number(match[4]) : count;
+  if (!match || count < 1 || sides < 2 || keep < 1 || keep > count) return null;
+  const rolls = Array.from({ length: count }, () => rollDie(sides));
+  const kept = [...rolls].sort((a, b) => (match[3] === "l" ? a - b : b - a)).slice(0, keep);
+  return `${clean}: [${rolls.join(", ")}] = ${kept.reduce((sum, v) => sum + v, Number(match[5] || 0))}`;
+}
+const logRoll = (entry) => { if ($("#secret").checked) { entry.classList.add("gm-only"); entry.prepend("🔒 "); } $("#log").prepend(entry); };
+$("#expr-form").onsubmit = (e) => {
+  e.preventDefault();
+  const result = rollExpression($("#expr").value);
+  if (result) logRoll(element("li", result)); else $("#expr").setCustomValidity("Use algo como 2d20kh1+5"), $("#expr").reportValidity();
+};
+$("#expr").oninput = () => $("#expr").setCustomValidity("");
+
+/* ---------- Settings UI ---------- */
+function applySettings() {
+  if (!builtWith || builtWith.scale !== settings.texScale || builtWith.cell !== cell) buildMap();
+  updateVision(); syncSettingsUi(); savePrefs(); requestRender();
+}
+function syncSettingsUi() {
+  $("#profile").value = profile;
+  document.querySelectorAll("[name=fps]").forEach((r) => { r.checked = Number(r.value) === settings.fps; });
+  document.querySelectorAll("[name=lighting]").forEach((r) => { r.checked = r.value === settings.lighting; });
+  $("#tex").checked = settings.texScale === 0.5; $("#particles").checked = settings.particles;
+  $("#weather").checked = settings.weather; $("#dice3d").checked = settings.dice3d;
+  $("#cell").value = cell; $("#cell-out").textContent = `${cell}px`;
+}
+function changeSetting(key, value) { settings = { ...settings, [key]: value }; profile = "custom"; applySettings(); }
+$("#profile").onchange = (e) => { profile = e.target.value; settings = { ...PRESETS[profile] }; applySettings(); };
+document.querySelectorAll("[name=fps]").forEach((r) => (r.onchange = () => changeSetting("fps", Number(r.value))));
+document.querySelectorAll("[name=lighting]").forEach((r) => (r.onchange = () => changeSetting("lighting", r.value)));
+$("#tex").onchange = (e) => changeSetting("texScale", e.target.checked ? 0.5 : 1);
+$("#particles").onchange = (e) => changeSetting("particles", e.target.checked);
+$("#weather").onchange = (e) => changeSetting("weather", e.target.checked);
+$("#dice3d").onchange = (e) => changeSetting("dice3d", e.target.checked);
+$("#cell").oninput = (e) => { cell = clamp(Number(e.target.value), GRID.min, GRID.max); applySettings(); };
+LAYERS.forEach((id) => {
+  const label = document.createElement("label"), box = document.createElement("input");
+  box.type = "checkbox"; box.checked = true; box.onchange = () => { layerOn[id] = box.checked; requestRender(); };
+  label.append(box, LAYER_LABELS[id]); $("#layers").append(label);
+});
+
+/* ---------- Toolbar and panels ---------- */
+const setPressed = (group, attr, value) => document.querySelectorAll(`${group} button`).forEach((b) => b.setAttribute("aria-pressed", String(b.dataset[attr] === value)));
+$("#roles").onclick = (e) => {
+  const next = e.target.dataset?.role; if (!next) return;
+  role = next; setPressed("#roles", "role", role); $("#ficha").textContent = "";
+  $("#tools").hidden = role !== "gm"; if (role !== "gm") { tool = "move"; setPressed("#tools", "tool", tool); }
+  renderInitiative();
+};
+$("#tools").onclick = (e) => { const next = e.target.dataset?.tool; if (!next) return; tool = next; shape = null; setPressed("#tools", "tool", tool); requestRender(); };
+$("#fit").onclick = fitCamera;
+document.querySelectorAll(".float").forEach((panel) => {
+  const head = panel.querySelector(".panel-head"), body = panel.querySelector(".panel-body");
+  const setOpen = (open) => { head.setAttribute("aria-expanded", String(open)); body.hidden = !open; };
+  if (panel.dataset.collapsed === "narrow" && innerWidth < 700) setOpen(false);
+  head.onclick = () => setOpen(body.hidden);
+});
+
+/* ---------- Boot ---------- */
+/* ---------- Campaign hub: data ---------- */
+const MIME = "application/x-vtt-entity";
+const KIND_SINGULAR = { pc: "Herói", npc: "NPC", monster: "Monstro", item: "Item mágico", location: "Local" };
+const KIND_PLURAL = { pc: "Heróis", npc: "NPCs", monster: "Monstros", item: "Itens", location: "Locais" };
+const KIND_COLOR = { pc: "#5b8def", npc: "#4fbf8a", monster: "#d9644a" }; // kinds that can become tokens
+const TRIGGERS = { "@": ["npc", "pc"], "#": ["location"], "!": ["item"] };
+const ENTITIES = [
+  { id: "aelin", kind: "pc", name: "Aelin", info: "Paladina do Alvorecer, jurou proteger a vila." },
+  { id: "borin", kind: "pc", name: "Borin", info: "Anão ferreiro e guardião do grupo." },
+  { id: "cael", kind: "pc", name: "Cael", info: "Mago exilado com um passado nebuloso." },
+  { id: "orrin", kind: "npc", name: "Orrin", info: "Taverneiro do Corvo, sabe de tudo que acontece em Vael." },
+  { id: "veyra", kind: "npc", name: "Dama Veyra", info: "Nobre simpática de Vael.", secret: "Serve ao Culto das Cinzas." },
+  { id: "goblin", kind: "monster", name: "Goblin", info: "Emboscador covarde, ataca em bando." },
+  { id: "ogro", kind: "monster", name: "Ogro", info: "Brutamontes que guarda a sala do trono." },
+  { id: "lamina", kind: "item", name: "Lâmina de Cinzas", info: "Espada que sussurra a quem a empunha." },
+  { id: "amuleto", kind: "item", name: "Amuleto de Brasa", info: "Protege contra fogo uma vez por dia." },
+  { id: "taverna", kind: "location", name: "Taverna do Corvo", info: "Ponto de encontro dos aventureiros." },
+  { id: "ruinas", kind: "location", name: "Ruínas de Vael", info: "Cidade antiga soterrada pelas cinzas." },
+];
+const TIMELINE = [
+  { when: "Ano 412, outono", title: "Vael cai sob as cinzas", shared: true },
+  { when: "Ano 431", title: "Veyra jura lealdade ao Culto", shared: false },
+  { when: "Hoje", title: "Os heróis chegam à Taverna do Corvo", shared: true },
+];
+const SESSIONS = [
+  { n: 1, title: "A chegada a Vael", status: "Concluída", date: "12 out" },
+  { n: 2, title: "Emboscada na estrada", status: "Concluída", date: "26 out" },
+  { n: 3, title: "A descida às ruínas", status: "Planejada", date: "18 dez" },
+];
+const QUESTS = [
+  { title: "Encontrar o mapa de Orrin", done: false, shared: true },
+  { title: "Derrotar o Ogro da estrada", done: true, shared: true },
+  { title: "Desmascarar Dama Veyra", done: false, shared: false },
+];
+const SCENES = [
+  { id: "taverna", name: "Taverna do Corvo", ambience: "tavern", label: "murmúrio de taverna" },
+  { id: "estrada", name: "Estrada da Floresta", ambience: "forest", label: "vento entre árvores" },
+  { id: "ruinas", name: "Ruínas de Vael", ambience: "ruins", label: "eco grave de caverna" },
+];
+const SOUND = { tavern: { freq: 900, wobble: 0.35, gain: 0.55 }, forest: { freq: 1800, wobble: 0.25, gain: 0.4 }, ruins: { freq: 200, wobble: 0.12, gain: 0.9 } };
+tokens.forEach((t) => { t.entityId = t.id.replace(/-[ab]$/, ""); t.hidden = false; });
+
+const NOTES_KEY = CK("notes");
+const notes = loadNotes();
+function loadNotes() {
+  const fallback = {
+    gm: [{ t: "text", v: "Segredo: " }, { t: "m", id: "veyra" }, { t: "text", v: " serve ao culto. Gancho: levar o grupo até " }, { t: "m", id: "ruinas" }, { t: "text", v: ", onde jaz a " }, { t: "m", id: "lamina" }, { t: "text", v: ".\n" }],
+    shared: [{ t: "text", v: "Rumores da taverna: dizem que " }, { t: "m", id: "orrin" }, { t: "text", v: " guarda um mapa antigo.\n" }],
+  };
+  try { const saved = JSON.parse(localStorage.getItem(NOTES_KEY)); return Array.isArray(saved?.gm) && Array.isArray(saved?.shared) ? saved : fallback; } catch { return fallback; }
+}
+let noteTab = "gm", bankKind = "all", bankQuery = "", activeScene = SCENES[0], volume = 0.4, isPlaying = false, audio = null, toastTimer;
+const visible = (item) => role === "gm" || item.shared !== false;
+const triggerFor = (kind) => Object.keys(TRIGGERS).find((key) => TRIGGERS[key].includes(kind));
+const entityById = (id) => ENTITIES.find((entity) => entity.id === id);
+
+function notify(message) {
+  const toast = $("#toast"); toast.textContent = message; toast.classList.add("show");
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => toast.classList.remove("show"), 3200);
+}
+
+/* ---------- Mentions editor (@ # !) ---------- */
+const editorEl = $("#editor"), listEl = $("#mention-list");
+let suggestion = { items: [], index: 0, hit: null }, saveTimer;
+
+function mentionNode(id) {
+  const entity = entityById(id), node = document.createElement("span");
+  node.className = entity ? "mention" : "mention gone"; node.dataset.entity = id; node.contentEditable = "false";
+  node.textContent = entity ? `${triggerFor(entity.kind)}${entity.name}` : "entidade removida"; // links keep the id, so renames never break notes
+  return node;
+}
+function serialize(root) {
+  const out = [];
+  (function walk(parent) {
+    for (const node of parent.childNodes) {
+      if (node.nodeType === 3) out.push({ t: "text", v: node.nodeValue });
+      else if (node.nodeName === "BR") out.push({ t: "text", v: "\n" });
+      else if (node.dataset?.entity) out.push({ t: "m", id: node.dataset.entity });
+      else walk(node);
+    }
+  })(root);
+  return out;
+}
+function commitNote() {
+  if (role !== "gm") return;
+  notes[noteTab] = serialize(editorEl); clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => { try { localStorage.setItem(NOTES_KEY, JSON.stringify(notes)); } catch { /* storage unavailable */ } }, 400);
+}
+function renderEditor() {
+  editorEl.replaceChildren(...notes[noteTab].map((n) => (n.t === "m" ? mentionNode(String(n.id)) : document.createTextNode(String(n.v)))));
+  editorEl.contentEditable = String(role === "gm");
+  $("#note-hint").textContent = role !== "gm" ? "Diário compartilhado pelo Mestre."
+    : noteTab === "gm" ? "Visível só para você. Digite @ para NPCs e heróis, # para locais e ! para itens."
+    : "Visível para os jogadores. Digite @, # ou ! para citar entidades.";
+}
+function closeSuggestions() { listEl.hidden = true; suggestion.hit = null; }
+function paintSuggestions() {
+  listEl.replaceChildren(...suggestion.items.map((entity, index) => {
+    const option = element("li", entity.name); option.setAttribute("role", "option"); option.setAttribute("aria-selected", String(index === suggestion.index));
+    option.onmousedown = (event) => { event.preventDefault(); insertMention(entity); };
+    return option;
+  }));
+}
+function detectTrigger() {
+  const selection = getSelection();
+  if (!selection.rangeCount || !selection.isCollapsed) return null;
+  const { startContainer: node, startOffset: offset } = selection.getRangeAt(0);
+  if (node.nodeType !== 3 || !editorEl.contains(node)) return null;
+  const match = /(^|\s)([@#!])([^\s@#!]{0,24})$/.exec(node.nodeValue.slice(0, offset));
+  return match ? { node, start: offset - match[2].length - match[3].length, end: offset, trigger: match[2], query: match[3].toLowerCase() } : null;
+}
+function updateSuggestions() {
+  const hit = role === "gm" ? detectTrigger() : null;
+  const items = hit ? ENTITIES.filter((e) => TRIGGERS[hit.trigger].includes(e.kind) && e.name.toLowerCase().includes(hit.query)).slice(0, 6) : [];
+  if (!items.length) return closeSuggestions();
+  suggestion = { items, index: 0, hit };
+  paintSuggestions(); listEl.hidden = false;
+  const rect = getSelection().getRangeAt(0).getClientRects()[0] || editorEl.getBoundingClientRect();
+  listEl.style.left = `${rect.left}px`; listEl.style.top = `${rect.bottom + 6}px`;
+}
+function insertMention(entity) {
+  const { node, start, end } = suggestion.hit, range = document.createRange();
+  range.setStart(node, start); range.setEnd(node, end); range.deleteContents();
+  const mention = mentionNode(entity.id), space = document.createTextNode("\u00a0");
+  range.insertNode(mention); mention.after(space); getSelection().collapse(space, 1);
+  closeSuggestions(); commitNote();
+}
+editorEl.addEventListener("input", () => { updateSuggestions(); commitNote(); });
+editorEl.addEventListener("paste", (e) => { e.preventDefault(); document.execCommand("insertText", false, e.clipboardData.getData("text/plain")); });
+editorEl.addEventListener("click", (e) => { const mention = e.target.closest?.(".mention"); if (mention) showFicha(mention.dataset.entity); });
+editorEl.addEventListener("keydown", (e) => {
+  if (!listEl.hidden) {
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault(); suggestion.index = (suggestion.index + (e.key === "ArrowDown" ? 1 : -1) + suggestion.items.length) % suggestion.items.length; return paintSuggestions();
+    }
+    if (e.key === "Enter" || e.key === "Tab") { e.preventDefault(); return insertMention(suggestion.items[suggestion.index]); }
+    if (e.key === "Escape") return closeSuggestions();
+  }
+  if (e.key === "Enter") { e.preventDefault(); document.execCommand("insertText", false, "\n"); }
+});
+editorEl.addEventListener("blur", () => setTimeout(closeSuggestions, 150));
+
+function showFicha(id) {
+  const entity = entityById(id), box = $("#ficha");
+  if (!entity) { box.textContent = "Esta entidade foi removida do banco."; return; }
+  const count = Object.entries(notes).filter(([key, doc]) => (role === "gm" || key === "shared") && doc.some((n) => n.t === "m" && n.id === id)).length;
+  box.replaceChildren(element("strong", entity.name), document.createTextNode(` · ${KIND_SINGULAR[entity.kind]}. ${entity.info}${role === "gm" && entity.secret ? ` Segredo: ${entity.secret}` : ""} Citada em ${count} nota(s).`));
+}
+
+/* ---------- Entity bank and placing tokens ---------- */
+const isFree = (col, row) => col >= 0 && row >= 0 && col < GRID.cols && row < GRID.rows && !tokens.some((t) => Math.floor(t.tx) === col && Math.floor(t.ty) === row);
+function nearestFree(col, row) {
+  for (let ring = 0; ring <= 6; ring++) for (let dr = -ring; dr <= ring; dr++) for (let dc = -ring; dc <= ring; dc++)
+    if (Math.max(Math.abs(dr), Math.abs(dc)) === ring && isFree(col + dc, row + dr)) return { col: col + dc, row: row + dr };
+  return null;
+}
+const centerSlot = () => ({
+  col: clamp(Math.floor((viewW / 2 - cam.x) / cam.zoom / cell), 0, GRID.cols - 1),
+  row: clamp(Math.floor((viewH / 2 - cam.y) / cam.zoom / cell), 0, GRID.rows - 1),
+});
+/** PCs enter visible; NPCs and monsters enter hidden until the GM reveals them (double click). */
+function placeEntity(entityId, slot, { exact }) {
+  const entity = entityById(entityId);
+  if (!entity || !KIND_COLOR[entity.kind]) return notify("Itens e locais não viram tokens.");
+  const target = exact ? (isFree(slot.col, slot.row) ? slot : null) : nearestFree(slot.col, slot.row);
+  if (!target) return notify(exact ? "Essa célula está ocupada ou fora da grade." : "Sem espaço livre perto do centro.");
+  const copies = tokens.filter((t) => t.entityId === entity.id).length;
+  tokens.push({ id: crypto.randomUUID(), entityId: entity.id, name: copies ? `${entity.name} ${copies + 1}` : entity.name, tx: target.col + 0.5, ty: target.row + 0.5, color: KIND_COLOR[entity.kind], pc: entity.kind === "pc", hidden: entity.kind !== "pc", ...(entity.max ? { hp: entity.max, max: entity.max } : {}) });
+  updateVision(); if (settings.particles) burst((target.col + 0.5) * cell, (target.row + 0.5) * cell, KIND_COLOR[entity.kind], 16);
+  requestRender();
+  notify(entity.kind === "pc" ? `${entity.name} entrou na mesa.` : `${entity.name} entrou oculto. Duplo clique no token para revelar.`);
+}
+function bankRow(entity, forTable) {
+  const row = document.createElement("li"), name = element(forTable ? "span" : "button", entity.name, forTable ? "" : "name");
+  if (!forTable) { name.type = "button"; name.onclick = () => showFicha(entity.id); }
+  row.append(name, element("small", KIND_SINGULAR[entity.kind])); if (!forTable) row.append(editBtn(() => editEntity(entity)));
+  if (KIND_COLOR[entity.kind]) {
+    const add = element("button", "＋ Mesa"); add.type = "button"; add.setAttribute("aria-label", `Enviar ${entity.name} para a mesa`);
+    add.onclick = () => placeEntity(entity.id, centerSlot(), { exact: false });
+    row.append(add);
+    if (forTable) { row.draggable = true; row.ondragstart = (e) => { e.dataTransfer.setData(MIME, entity.id); e.dataTransfer.effectAllowed = "copy"; }; }
+  }
+  return row;
+}
+function renderBank() {
+  $("#chips").replaceChildren(...["all", ...Object.keys(KIND_PLURAL)].map((kind) => {
+    const chip = element("button", kind === "all" ? "Todas" : KIND_PLURAL[kind], "chip"); chip.type = "button";
+    chip.setAttribute("aria-pressed", String(bankKind === kind)); chip.onclick = () => { bankKind = kind; renderBank(); };
+    return chip;
+  }));
+  $("#bank-list").replaceChildren(...ENTITIES.filter((e) => (bankKind === "all" || e.kind === bankKind) && e.name.toLowerCase().includes(bankQuery)).map((e) => bankRow(e, false)));
+  $("#bank-table").replaceChildren(...ENTITIES.filter((e) => KIND_COLOR[e.kind]).map((e) => bankRow(e, true)));
+}
+$("#bank-search").oninput = (e) => { bankQuery = e.target.value.trim().toLowerCase(); renderBank(); };
+stage.addEventListener("dragover", (e) => { if (role === "gm" && e.dataTransfer.types.includes(MIME)) { e.preventDefault(); e.dataTransfer.dropEffect = "copy"; } });
+stage.addEventListener("drop", (e) => {
+  const id = e.dataTransfer.getData(MIME); if (!id) return;
+  e.preventDefault(); const w = toWorld(e);
+  placeEntity(id, { col: Math.floor(w.x / cell), row: Math.floor(w.y / cell) }, { exact: true });
+});
+stage.addEventListener("dblclick", (e) => {
+  if (role !== "gm") return;
+  const token = tokenAt(toWorld(e)); if (!token) return;
+  token.hidden = !token.hidden; requestRender();
+  notify(`${token.name}: ${token.hidden ? "oculto dos" : "visível para os"} jogadores.`);
+});
+
+/* ---------- Scenes and synthesized ambience ---------- */
+function startAudio() {
+  const ac = new AudioContext(), buffer = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate), data = buffer.getChannelData(0);
+  let last = 0;
+  for (let i = 0; i < data.length; i++) { last = (last + 0.02 * (Math.random() * 2 - 1)) / 1.02; data[i] = last * 3.5; } // brown noise
+  const source = ac.createBufferSource(), filter = ac.createBiquadFilter(), lfo = ac.createOscillator(), lfoGain = ac.createGain(), master = ac.createGain();
+  source.buffer = buffer; source.loop = true; filter.type = "lowpass"; lfo.frequency.value = 0.2; master.gain.value = 0;
+  lfo.connect(lfoGain); lfoGain.connect(filter.frequency); source.connect(filter); filter.connect(master); master.connect(ac.destination);
+  source.start(); lfo.start(); audio = { ac, filter, lfoGain, master };
+}
+function applyAmbience() {
+  if (!audio) return;
+  const sound = SOUND[activeScene.ambience], now = audio.ac.currentTime;
+  audio.master.gain.setTargetAtTime(isPlaying ? volume * sound.gain : 0, now, 0.6); // smooth crossfade between scenes
+  audio.filter.frequency.setTargetAtTime(sound.freq, now, 0.6); audio.lfoGain.gain.setTargetAtTime(sound.freq * sound.wobble, now, 0.6);
+}
+function activateScene(scene) {
+  saveTable(); activeScene = scene; loadScene(scene.id); loadSceneMap(); applyAmbience(); renderScenes();
+  $("#scene-label").textContent = `Cena: ${scene.name}`; notify(`Cena ativa: ${scene.name}`);
+}
+function renderScenes() {
+  $("#scenes").replaceChildren(...SCENES.map((scene) => {
+    const row = document.createElement("li"), isActive = scene === activeScene, activate = element("button", isActive ? "Ativa" : "Ativar cena");
+    activate.type = "button"; activate.disabled = isActive; activate.onclick = () => activateScene(scene);
+    const label = document.createElement("span"); label.append(scene.name, document.createElement("br"), element("small", `♪ ${scene.label}`));
+    const act = document.createElement("span"); act.append(editBtn(() => editScene(scene)), activate); row.append(label, act); return row;
+  }));
+}
+$("#amb-toggle").onclick = () => {
+  isPlaying = !isPlaying;
+  if (isPlaying) { if (!audio) startAudio(); audio.ac.resume(); }
+  applyAmbience(); $("#amb-toggle").textContent = isPlaying ? "Pausar ambiência" : "Tocar ambiência";
+};
+$("#vol").oninput = (e) => { volume = Number(e.target.value) / 100; applyAmbience(); };
+
+/* ---------- Sessão, calendário e improviso ---------- */
+const SESSION_KEY = CK("session");
+let session = { recap: "", hooks: "", xp: "", consequences: "", scratch: "", checklist: [], day: 1, weather: "Céu limpo" }, canSaveSession = true;
+try { session = { ...session, ...JSON.parse(localStorage.getItem(SESSION_KEY) || "{}") }; } catch { canSaveSession = false; }
+const saveSession = () => { if (!canSaveSession) return; try { localStorage.setItem(SESSION_KEY, JSON.stringify(session)); } catch { notify("Não foi possível salvar a sessão."); } };
+const pick = (list) => list[rollDie(list.length) - 1];
+const MOONS = ["Nova", "Crescente", "Quarto crescente", "Gibosa crescente", "Cheia", "Gibosa minguante", "Quarto minguante", "Minguante"];
+function renderSession() {
+  $("#calendar").textContent = `Dia ${session.day} · ${session.weather} · Lua: ${MOONS[Math.floor(((session.day - 1) % 28) / 3.5)]}`;
+  $("#checklist").replaceChildren(...session.checklist.map((item) => {
+    const li = document.createElement("li"), label = document.createElement("label"), box = document.createElement("input"), del = element("button", "✕");
+    box.type = "checkbox"; box.checked = item.done; box.onchange = () => { item.done = box.checked; saveSession(); };
+    del.type = "button"; del.onclick = () => { session.checklist = session.checklist.filter((x) => x !== item); saveSession(); renderSession(); };
+    label.append(box, item.text); li.append(label, del); return li;
+  }));
+}
+document.querySelectorAll("[data-field]").forEach((area) => { area.value = session[area.dataset.field]; area.setAttribute("aria-label", area.dataset.field === "scratch" ? "Rascunho" : area.previousElementSibling?.textContent || "Anotação"); area.oninput = () => { session[area.dataset.field] = area.value; saveSession(); }; });
+$("#check-form").onsubmit = (e) => { e.preventDefault(); const text = $("#check-new").value.trim(); if (!text) return; session.checklist.push({ text, done: false }); e.target.reset(); saveSession(); renderSession(); };
+$("#next-day").onclick = () => { session.day++; session.weather = pick(["Céu limpo", "Nublado", "Chuva", "Neblina", "Vento forte", "Chuva de cinzas"]); saveSession(); renderSession(); };
+$("#gen-npc").onclick = () => { $("#generated").textContent = `${pick(["Brann", "Isolde", "Tomé", "Maelis", "Oduvan", "Serafina"])} ${pick(["Cinzento", "do Vau", "Ferreira", "Corvino"])}. Quer ${pick(["pagar uma dívida", "achar um irmão sumido", "fugir da cidade", "subir na guilda"])}; é ${pick(["desconfiado", "tagarela", "supersticioso", "generoso"])}. CA ${9 + rollDie(4)}, PV ${3 + rollDie(8)}.`; };
+$("#gen-loot").onclick = () => { $("#generated").textContent = `${rollDie(6) * 10} po, ${rollDie(20) * 5} pp e ${pick(["um anel com brasão apagado", "uma poção de cura", "um mapa rasgado", "uma gema opaca", "uma chave de ferro negro"])}.`; };
+renderSession();
+
+/* ---------- Fichas, inventário e bestiário ---------- */
+session.party ??= [{ name: "Aelin", role: "Paladina do Alvorecer", hp: 28, max: 32, ac: 18 }, { name: "Borin", role: "Anão ferreiro", hp: 23, max: 36, ac: 17 }, { name: "Cael", role: "Mago exilado", hp: 16, max: 20, ac: 12 }];
+session.loot ??= [{ name: "Lâmina de Cinzas", qty: 1 }, { name: "Amuleto de Brasa", qty: 1 }];
+session.creatures ??= [];
+ENTITIES.push(...session.creatures);
+function renderSheets() {
+  $("#party").replaceChildren(...session.party.map((pc) => {
+    const li = document.createElement("li"), info = document.createElement("div"), input = document.createElement("input"), bar = document.createElement("meter");
+    input.type = "number"; input.className = "hp"; input.min = 0; input.max = pc.max; input.value = pc.hp; input.setAttribute("aria-label", `PV de ${pc.name}`);
+    input.onchange = () => { pc.hp = clamp(Math.trunc(Number(input.value)) || 0, 0, pc.max); saveSession(); renderSheets(); };
+    bar.max = pc.max; bar.value = pc.hp;
+    info.style.flex = "1"; info.append(element("strong", pc.name), element("small", ` ${pc.role} · CA ${pc.ac} · PV máx. ${pc.max}`), bar);
+    li.append(info, input, editBtn(() => editParty(pc))); return li;
+  }));
+  $("#loot").replaceChildren(...session.loot.map((item) => {
+    const li = document.createElement("li"), actions = document.createElement("span");
+    for (const [label, step] of [["−", -1], ["+", 1]]) {
+      const b = element("button", label); b.type = "button"; b.setAttribute("aria-label", `${label} ${item.name}`);
+      b.onclick = () => { item.qty += step; session.loot = session.loot.filter((x) => x.qty > 0); saveSession(); renderSheets(); };
+      actions.append(b);
+    }
+    li.append(`${item.name} ×${item.qty}`, actions); return li;
+  }));
+}
+const onNewName = (form, input, add) => { $(form).onsubmit = (e) => { e.preventDefault(); const name = $(input).value.trim(); if (!name) return; add(name); e.target.reset(); saveSession(); }; };
+onNewName("#loot-form", "#loot-new", (name) => { session.loot.push({ name, qty: 1 }); renderSheets(); });
+renderSheets();
+
+const showPage = (page) => { document.body.dataset.page = page; document.querySelectorAll("[data-nav]").forEach((b) => b.setAttribute("aria-current", b.dataset.nav === page ? "page" : "false")); };
+$("#side").onclick = (e) => { const page = e.target.dataset?.nav; if (page) showPage(page); };
+$("#roles").addEventListener("click", () => { if (role !== "gm") showPage("overview"); });
+
+/* ---------- Mesa salva por cena ---------- */
+const TABLE_KEY = CK("table");
+const START = structuredClone({ tokens, init });
+let table = { activeSceneId: activeScene.id, scenes: {}, quests: {} }, canSave = true;
+
+const snapshot = () => structuredClone({ tokens, revealed: Array.from(revealed), init });
+function saveTable() {
+  if (importing) return;
+  table.activeSceneId = activeScene.id;
+  table.scenes[activeScene.id] = snapshot();
+  table.quests = Object.fromEntries(QUESTS.map((q) => [q.title, q.done]));
+  if (!canSave) return;
+  try { localStorage.setItem(TABLE_KEY, JSON.stringify({ version: 1, ...table })); }
+  catch { canSave = false; notify("Não foi possível salvar a mesa neste navegador."); }
+}
+/** Cena nunca visitada começa só com os heróis, névoa fechada e sem combate. */
+function loadScene(id) {
+  const data = table.scenes[id] ?? { tokens: START.tokens.filter((t) => t.pc), revealed: [], init: { combatants: [], active: null, round: 1 } };
+  tokens.splice(0, tokens.length, ...structuredClone(data.tokens));
+  revealed.fill(0); revealed.set(data.revealed);
+  init = structuredClone(data.init);
+  particles = []; updateVision(); renderInitiative();
+}
+function restoreTable() {
+  try {
+    const raw = localStorage.getItem(TABLE_KEY);
+    if (!raw) return;
+    const data = JSON.parse(raw);
+    if (data.version !== 1 || !data.scenes) throw new Error("formato desconhecido");
+    table = data;
+    activeScene = SCENES.find((s) => s.id === data.activeSceneId) ?? SCENES[0];
+    QUESTS.forEach((q) => { q.done = data.quests?.[q.title] ?? q.done; });
+    loadScene(activeScene.id);
+    $("#scene-label").textContent = `Cena: ${activeScene.name}`;
+  } catch { canSave = false; notify("A mesa salva não pôde ser lida e foi preservada. Nada será sobrescrito."); }
+}
+["pointerup", "click", "change", "submit", "keyup", "drop", "dblclick"].forEach((type) => addEventListener(type, () => setTimeout(saveTable, 0)));
+addEventListener("pagehide", saveTable);
+
+let hovered = null;
+stage.addEventListener("pointermove", (e) => { hovered = toWorld(e); });
+stage.addEventListener("pointerleave", () => { hovered = null; });
+function removeHoveredToken() {
+  const token = role === "gm" && hovered && tokenAt(hovered);
+  if (!token) return;
+  tokens.splice(tokens.indexOf(token), 1);
+  init.combatants.filter((c) => c.tokenId === token.id).forEach((c) => { init = removeCombatant(init, c.id); });
+  renderInitiative(); notify(`${token.name} removido da mesa.`);
+}
+
+/* ---------- Dashboard and mode switching ---------- */
+function renderPrep() {
+  document.body.dataset.role = role;
+  if (role !== "gm") noteTab = "shared";
+  $("#timeline").replaceChildren(...TIMELINE.filter(visible).map((event) => { const li = document.createElement("li"); li.append(element("strong", event.when), event.title, editBtn(() => editTimeline(event))); return li; }));
+  $("#sessions").replaceChildren(...SESSIONS.map((s) => { const li = document.createElement("li"); const r = document.createElement("span"); r.append(element("small", `${s.status} · ${s.date}`), editBtn(() => editSession(s))); li.append(`Sessão ${s.n}: ${s.title}`, r); return li; }));
+  $("#quests").replaceChildren(...[...QUESTS].filter(visible).sort((a, b) => a.done - b.done).map((quest) => {
+    const li = document.createElement("li"), label = document.createElement("label"), box = document.createElement("input");
+    box.type = "checkbox"; box.checked = quest.done; box.disabled = role !== "gm"; box.onchange = () => { quest.done = box.checked; saveCampaign(); renderPrep(); };
+    label.append(box, quest.title + (quest.shared ? "" : " (oculta dos jogadores)")); li.append(label, element("small", quest.done ? "Concluída" : "Ativa"), editBtn(() => editQuest(quest))); return li;
+  }));
+  $("[data-note=gm]").hidden = role !== "gm"; setPressed("#note-tabs", "note", noteTab);
+  renderEditor(); renderBank(); renderScenes(); closeSuggestions();
+}
+$("#note-tabs").onclick = (e) => { const tab = e.target.dataset?.note; if (!tab || (tab === "gm" && role !== "gm")) return; commitNote(); noteTab = tab; renderPrep(); };
+$("#roles").addEventListener("click", renderPrep);
+function setMode(mode) { document.body.dataset.mode = mode; setPressed("#modes", "mode", mode); if (mode === "table") requestRender(); }
+$("#modes").onclick = (e) => { const mode = e.target.dataset?.mode; if (mode) setMode(mode); };
+
+/* ---------- Campanha editável, mapas por cena, PV e backup ---------- */
+var importing = false, sceneImg = null, dlg = null, MAPS = {};
+const KEY_C = CK("campaign"), KEY_M = CK("maps");
+const AMB = { tavern: "murmúrio de taverna", forest: "vento entre árvores", ruins: "eco grave de caverna" };
+function saveCampaign() { try { localStorage.setItem(KEY_C, JSON.stringify({ v: 1, timeline: TIMELINE, sessions: SESSIONS, quests: QUESTS, scenes: SCENES, entities: ENTITIES })); } catch { notify("Não foi possível salvar a campanha."); } }
+function saveMaps() { try { localStorage.setItem(KEY_M, JSON.stringify(MAPS)); return true; } catch { notify("Mapa grande demais para salvar neste navegador."); return false; } }
+function loadCampaign() {
+  try {
+    const d = JSON.parse(localStorage.getItem(KEY_C) || "null");
+    if (d?.v === 1) [[TIMELINE, d.timeline], [SESSIONS, d.sessions], [QUESTS, d.quests], [SCENES, d.scenes], [ENTITIES, d.entities]].forEach(([a, b]) => { if (Array.isArray(b) && (b.length || a !== SCENES)) a.splice(0, a.length, ...b); });
+    MAPS = JSON.parse(localStorage.getItem(KEY_M) || "{}") || {};
+  } catch { /* dados ilegíveis: segue com o padrão */ }
+  activeScene = SCENES[0];
+  [["goblin", 7], ["ogro", 59]].forEach(([id, m]) => { const e = entityById(id); if (e) e.max ??= m; });
+}
+function refresh() { saveCampaign(); renderPrep(); renderHp(); }
+function editBtn(fn) { const b = element("button", "✎", "gm-only"); b.type = "button"; b.setAttribute("aria-label", "Editar"); b.onclick = fn; return b; }
+function openForm(title, fields, onSave, onDelete, okText = "Salvar") {
+  dlg ??= document.body.appendChild(document.createElement("dialog"));
+  const f = document.createElement("form"), els = {};
+  f.append(element("h3", title));
+  for (const d of fields) {
+    const l = document.createElement("label"); l.className = "fld"; l.append(d.label);
+    const i = d.options ? document.createElement("select") : d.area ? document.createElement("textarea") : document.createElement("input");
+    if (d.options) d.options.forEach(([v, t]) => i.add(new Option(t, v))); else if (!d.area) i.type = d.type || "text";
+    if (d.type === "file") i.accept = d.accept || ""; else i.value = d.value ?? "";
+    i.name = d.k; i.required = !!d.req; els[d.k] = i; l.append(i); f.append(l);
+  }
+  const row = document.createElement("div"); row.className = "dlg-row";
+  const cancel = element("button", "Cancelar", "btn"), ok = element("button", okText, "btn primary");
+  cancel.type = "button"; cancel.onclick = () => dlg.close(); ok.type = "submit";
+  if (onDelete) { const del = element("button", "Excluir", "btn"); del.type = "button"; del.onclick = () => { if (del.dataset.sure) { dlg.close(); onDelete(); } else { del.dataset.sure = 1; del.textContent = "Confirmar exclusão"; } }; row.append(del); }
+  row.append(cancel, ok); f.append(row); f.els = els;
+  f.onsubmit = (e) => { e.preventDefault(); const v = {}; for (const k in els) v[k] = els[k].type === "file" ? els[k].files[0] : els[k].value; dlg.close(); onSave(v); };
+  dlg.replaceChildren(f); dlg.showModal(); f.querySelector("input,textarea,select")?.focus(); return f;
+}
+function edit(list, item, titles, def, fields, map) {
+  const nw = !item, it = item || { ...def };
+  openForm(titles[nw ? 0 : 1], fields(it), (v) => { Object.assign(it, map(v)); if (nw) list.push(it); refresh(); }, nw ? null : () => { list.splice(list.indexOf(it), 1); refresh(); });
+}
+const visOpts = [["1", "Todos"], ["0", "Só o Mestre"]];
+const editTimeline = (ev) => edit(TIMELINE, ev, ["Novo evento", "Editar evento"], { when: "", title: "", shared: true }, (it) => [{ k: "when", label: "Quando", value: it.when, req: 1 }, { k: "title", label: "Evento", value: it.title, req: 1 }, { k: "shared", label: "Visível para", options: visOpts, value: it.shared ? "1" : "0" }], (v) => ({ when: v.when, title: v.title, shared: v.shared === "1" }));
+const editQuest = (q) => edit(QUESTS, q, ["Nova missão", "Editar missão"], { title: "", done: false, shared: true }, (it) => [{ k: "title", label: "Missão", value: it.title, req: 1 }, { k: "shared", label: "Visível para", options: visOpts, value: it.shared ? "1" : "0" }], (v) => ({ title: v.title, shared: v.shared === "1" }));
+const editSession = (x) => edit(SESSIONS, x, ["Nova sessão", "Editar sessão"], { n: Math.max(0, ...SESSIONS.map((y) => y.n)) + 1, title: "", status: "Planejada", date: "" }, (it) => [{ k: "title", label: "Título", value: it.title, req: 1 }, { k: "status", label: "Status", options: ["Planejada", "Em andamento", "Concluída"].map((t) => [t, t]), value: it.status }, { k: "date", label: "Data", value: it.date }], (v) => v);
+function editEntity(ent) {
+  const nw = !ent, e = ent || { id: crypto.randomUUID(), kind: "npc", name: "", info: "" };
+  openForm(nw ? "Nova entidade" : "Editar entidade", [{ k: "name", label: "Nome", value: e.name, req: 1 }, { k: "kind", label: "Tipo", options: Object.entries(KIND_SINGULAR), value: e.kind }, { k: "info", label: "Descrição", area: 1, value: e.info }, { k: "secret", label: "Segredo (só Mestre)", area: 1, value: e.secret || "" }, { k: "max", label: "PV máximo (monstros e NPCs)", type: "number", value: e.max || "" }],
+    (v) => { Object.assign(e, { name: v.name, kind: v.kind, info: v.info, secret: v.secret || undefined, max: Number(v.max) || undefined }); if (nw) ENTITIES.push(e); refresh(); },
+    nw ? null : () => { ENTITIES.splice(ENTITIES.indexOf(e), 1); session.creatures = session.creatures.filter((c) => c !== e); saveSession(); refresh(); });
+}
+function editParty(pc) {
+  const nw = !pc, p = pc || { name: "", role: "", hp: 10, max: 10, ac: 10 }, old = p.name;
+  openForm(nw ? "Novo herói" : "Editar herói", [{ k: "name", label: "Nome", value: p.name, req: 1 }, { k: "role", label: "Classe ou descrição", value: p.role }, { k: "max", label: "PV máximo", type: "number", value: p.max, req: 1 }, { k: "hp", label: "PV atuais", type: "number", value: p.hp, req: 1 }, { k: "ac", label: "CA", type: "number", value: p.ac, req: 1 }],
+    (v) => {
+      const max = Math.max(1, Number(v.max) || 1); Object.assign(p, { name: v.name, role: v.role, max, hp: clamp(Number(v.hp) || 0, 0, max), ac: Number(v.ac) || 0 });
+      if (nw) session.party.push(p);
+      const e = ENTITIES.find((x) => x.kind === "pc" && x.name === old);
+      if (e && !nw) e.name = p.name; else if (!e) ENTITIES.push({ id: crypto.randomUUID(), kind: "pc", name: p.name, info: p.role });
+      saveSession(); renderSheets(); refresh();
+    },
+    nw ? null : () => { session.party.splice(session.party.indexOf(p), 1); saveSession(); renderSheets(); renderHp(); });
+}
+async function toData(file) {
+  const u = URL.createObjectURL(file), im = new Image(); im.src = u; await im.decode();
+  const k = Math.min(1, 1920 / Math.max(im.width, im.height)), c = document.createElement("canvas"); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k);
+  c.getContext("2d").drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(u); return c.toDataURL("image/jpeg", 0.75);
+}
+function editScene(sc) {
+  const nw = !sc, sn = sc || { id: crypto.randomUUID(), name: "", ambience: "tavern", label: "" };
+  openForm(nw ? "Nova cena" : "Editar cena", [{ k: "name", label: "Nome", value: sn.name, req: 1 }, { k: "ambience", label: "Ambiência", options: [["tavern", "Taverna"], ["forest", "Floresta"], ["ruins", "Ruínas"]], value: sn.ambience }, { k: "map", label: "Imagem do mapa (opcional)", type: "file", accept: "image/*" }, { k: "mapAction", label: "Mapa atual", options: [["keep", "Manter"], ["remove", "Voltar ao mapa padrão"]], value: "keep" }],
+    async (v) => {
+      Object.assign(sn, { name: v.name, ambience: v.ambience, label: AMB[v.ambience] });
+      if (v.mapAction === "remove") delete MAPS[sn.id];
+      if (v.map) { try { MAPS[sn.id] = await toData(v.map); } catch { notify("Não foi possível ler essa imagem."); } }
+      saveMaps(); if (nw) SCENES.push(sn);
+      if (sn === activeScene) { loadSceneMap(); $("#scene-label").textContent = `Cena: ${sn.name}`; applyAmbience(); }
+      refresh();
+    },
+    nw || SCENES.length < 2 || sn === activeScene ? null : () => { SCENES.splice(SCENES.indexOf(sn), 1); delete MAPS[sn.id]; saveMaps(); refresh(); });
+}
+function loadSceneMap() {
+  const src = MAPS[activeScene.id];
+  if (!src) { sceneImg = null; buildMap(); requestRender(); return; }
+  const im = new Image(); im.onload = () => { if (MAPS[activeScene.id] !== src) return; sceneImg = im; buildMap(); requestRender(); }; im.src = src;
+}
+$("#prep").addEventListener("click", (e) => { const a = e.target.closest("[data-add]")?.dataset.add; if (a) ({ timeline: () => editTimeline(), sessions: () => editSession(), quests: () => editQuest(), scenes: () => editScene(), party: () => editParty() })[a](); });
+$("#ent-add").onclick = () => editEntity();
+
+/* PV ligados aos tokens e à ficha do grupo */
+function hpOf(t) {
+  const e = entityById(t.entityId);
+  if (e?.kind === "pc") { const p = session.party.find((x) => x.name === e.name); if (p) return p; }
+  if (t.max == null && e?.max) { t.max = e.max; t.hp = e.max; }
+  return t.max == null ? null : t;
+}
+function renderHp() {
+  $("#hp-list").replaceChildren(...tokens.filter((t) => role === "gm" || t.pc).map((t) => {
+    const h = hpOf(t); if (!h) return null;
+    const li = document.createElement("li"); li.append(element("span", `${t.name} ${h.hp}/${h.max}${h.hp <= 0 ? " ☠" : ""}`));
+    if (role === "gm") for (const [label, sign] of [["Dano", -1], ["Cura", 1]]) {
+      const b = element("button", label); b.type = "button";
+      b.onclick = () => { h.hp = clamp(h.hp + sign * (Math.abs(Number($("#hp-amt").value)) || 1), 0, h.max); saveSession(); renderSheets(); renderHp(); };
+      li.append(b);
+    }
+    return li;
+  }).filter(Boolean));
+}
+["click", "drop", "dblclick", "submit"].forEach((type) => addEventListener(type, () => setTimeout(renderHp, 0)));
+$("#roll-init").onclick = () => {
+  let n = 0;
+  for (const t of tokens) { if (init.combatants.some((c) => c.tokenId === t.id)) continue; init = addCombatant(init, { id: t.id, tokenId: t.id, name: t.name, init: rollDie(20), dex: 0 }); n++; }
+  renderInitiative(); notify(n ? `${n} combatente(s) adicionado(s) com 1d20.` : "Todos já estão na iniciativa.");
+};
+
+/* Backup: exportar e importar JSON */
+function exportJson() {
+  saveTable(); saveSession(); saveCampaign(); saveMaps();
+  const data = {}; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith("vtt.")) data[k] = localStorage.getItem(k); }
+  return JSON.stringify({ app: "cronica", version: 1, data }, null, 1);
+}
+function importJson(text) {
+  try {
+    const d = JSON.parse(text); if (d?.app !== "cronica" || typeof d.data !== "object") throw new Error("formato");
+    importing = true;
+    Object.keys(localStorage).filter((k) => k.startsWith("vtt.")).forEach((k) => localStorage.removeItem(k));
+    for (const [k, v] of Object.entries(d.data)) if (k.startsWith("vtt.") && typeof v === "string") localStorage.setItem(k, v);
+    notify("Backup importado. Recarregando…"); setTimeout(() => location.reload(), 700);
+  } catch { importing = false; notify("Backup inválido."); }
+}
+$("#io").onclick = () => {
+  const f = openForm("Backup da campanha", [{ k: "json", label: "Copie este JSON para guardar, ou cole um backup aqui e importe.", area: 1, value: exportJson() }, { k: "file", label: "Ou carregue um arquivo .json", type: "file", accept: ".json,application/json" }], (v) => importJson(v.json), null, "Importar");
+  f.els.file.onchange = async () => { const t = await f.els.file.files[0]?.text(); if (t) f.els.json.value = t; };
+  const dl = element("button", "Baixar", "btn"); dl.type = "button";
+  dl.onclick = () => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([f.els.json.value], { type: "application/json" })); a.download = "cronica-backup.json"; a.click(); };
+  f.querySelector(".dlg-row").prepend(dl);
+};
+
+/* Campanha nova começa vazia (a "Coroa de Cinzas" mantém o conteúdo de exemplo) */
+if (window.BLANK) {
+  TIMELINE.length = SESSIONS.length = QUESTS.length = ENTITIES.length = 0;
+  SCENES.splice(0, SCENES.length, { id: "inicio", name: "Cena inicial", ambience: "tavern", label: AMB.tavern });
+  tokens.length = 0; init = { combatants: [], active: null, round: 1 }; START.tokens.length = 0;
+  if (localStorage.getItem(SESSION_KEY) === null) { session.party = []; session.loot = []; renderSheets(); }
+  if (localStorage.getItem(NOTES_KEY) === null) { notes.gm = [{ t: "text", v: "" }]; notes.shared = [{ t: "text", v: "" }]; }
+}
+loadCampaign(); buildMap(); updateVision(); restoreTable(); loadSceneMap(); syncSettingsUi(); renderInitiative(); renderHp(); setMode("prep"); renderPrep();
+$("#scene-label").textContent = `Cena: ${activeScene.name}`;
+})();
+</script>
+</body>
+</html>
